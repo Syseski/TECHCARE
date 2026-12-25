@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  {% set summary_lines = ['TECHCARE Diagnosis Summary', 'Category: ' ~ topic.name, 'Date: ' ~ row.created, ''] %}
+  {% if row.matched %}
+    {% for r in row.matched %}
+      {% set _ = summary_lines.append('Rule R' ~ '%02d'|format(r.id) ~ ': ' ~ (r.cause or 'Troubleshooting Action') ~ ' -> ' ~ r.action) %}
+    {% endfor %}
+  {% else %}
+    {% set _ = summary_lines.append('No rule conditions were confirmed in this session.') %}
+  {% endif %}
+
+  <div class="result-head">
+    <div>
+      <div class="eyebrow">ASSESSMENT COMPLETE</div>
+      <h1>Your diagnostic <em>summary</em></h1>
+      <p>{{ topic.icon }} {{ topic.name }} · Session #{{ row.id }} · {{ row.created }}</p>
+    </div>
+
+    <div class="result-toolbar">
+      <button
+        class="btn secondary sm"
+        type="button"
+        data-copy-summary="{{ summary_lines|join('\n') }}"
+      >
+        ⧉ Copy summary
+      </button>
+      <button class="btn secondary sm" type="button" data-print-report>
+        ⎙ Print / PDF
+      </button>
+    </div>
+  </div>
+
+  {% if row.matched %}
+    <div class="result-banner">
+      <div class="result-banner-main">
+        <div class="result-banner-icon">✓</div>
+        <div>
+          <b>{{ row.matched|length }} matching rule(s) identified</b>
+          <p>
+            Tick off each recommended troubleshooting action below as you test it on your computer.
+          </p>
+        </div>
+      </div>
+
+      <div class="checklist-progress">
+        <span data-checklist-label>0 of {{ row.matched|length }} actions checked</span>
+        <div class="checklist-bar">
+          <i data-checklist-bar></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="matched-list">
+      {% for r in row.matched %}
+        <article class="matched">
+          <div class="matched-top">
+            <span>RULE R{{ '%02d'|format(r.id) }}</span>
+            <span class="match-pill">✓ MATCHED</span>
+          </div>
+
+          <h3>{{ r.cause or 'Recommended troubleshooting action' }}</h3>
+          <p class="ifline">
+            IF <span data-format-logic>{{ r['if'] }}</span>
+          </p>
+
+          <label class="action">
+            <input type="checkbox" class="action-check" data-action-check>
+            <div>
+              <b>Recommended action</b>
+              <p>{{ r.action }}</p>
+            </div>
+          </label>
+
+          {% if r.reclassify %}
+            <div class="reclass-box">
+              <span>Suggested category switch: {{ topics[r.reclassify].name }}</span>
+              <a
+                class="btn primary sm"
+                href="{{ url_for('new_session', slug=r.reclassify) }}"
+              >
+                Switch to {{ topics[r.reclassify].name }} →
+              </a>
+            </div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="topic-icon">ⓘ</div>
+      <h2>No rule conditions were confirmed</h2>
+      <p>
+        All answers in this session were No. No specific cause can be concluded from this category using the current knowledge rules. Try checking another symptom category or contacting technical support.
+      </p>
+      <a class="btn primary" href="{{ url_for('diagnostics') }}">
+        Try another category →
+      </a>
+    </div>
+  {% endif %}
+
+  {% if row.else_branches %}
+    <section class="matched-list">
+      <div class="eyebrow">ALTERNATIVE BRANCHES</div>
+      <h2>Additional action from an ELSE condition</h2>
+      {% for branch in row.else_branches %}
+        <article class="matched">
+          <div class="matched-top">
+            <span>RULE R{{ '%02d'|format(branch.rule_id) }}</span>
+            <span class="match-pill else-pill">ELSE BRANCH</span>
+          </div>
+          <label class="action">
+            <input type="checkbox" class="action-check" data-action-check>
+            <div>
+              <b>Recommended action</b>
+              <p>{{ branch.action }}</p>
+            </div>
+          </label>
+        </article>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% if row.qa_log %}
+    <details class="qa-accordion">
+      <summary>Review your Yes / No answers ({{ row.qa_log|length }} questions)</summary>
+      <div class="qa-body">
+        {% for item in row.qa_log %}
+          <div class="qa-row">
+            <span>
+              <strong>R{{ '%02d'|format(item.rule_id) }}</strong> · {{ item.question }}
+            </span>
+            <span class="{% if item.answer == 'Yes' %}pill-yes{% else %}pill-no{% endif %}">
+              {{ item.answer }}
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+    </details>
+  {% endif %}
+
+  <div class="result-actions">
+    {% if row.feedback_rating %}
+      <span class="btn secondary" style="cursor: default;">
+        ✓ Feedback submitted ({{ row.feedback_rating }}★)
+      </span>
+    {% else %}
+      <button
+        class="btn primary"
+        type="button"
+        data-open-feedback
+        data-action="{{ url_for('submit_feedback', record_id=row.id) }}"
+        data-label="Session #{{ row.id }} · {{ topic.name }}"
+      >
+        ★ Give feedback
+      </button>
+    {% endif %}
+    <a class="btn secondary" href="{{ url_for('new_session', slug=row.topic) }}">
+      Start new assessment
+    </a>
+    <a class="btn secondary" href="{{ url_for('history') }}">
+      View history
+    </a>
+  </div>
+
+  <p class="disclaimer">
+    This prototype reports rules whose conditions were confirmed by your Yes/No responses. It is not a substitute for professional hardware inspection.
+  </p>
+
+  {% set feedback_source = 'result' %}
+  {% include '_feedback_modals.html' %}
+{% endblock %}

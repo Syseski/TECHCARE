@@ -1,0 +1,129 @@
+<div
+  class="modal-backdrop"
+  data-feedback-form-modal
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="fb-form-title"
+  hidden
+>
+  <div class="modal-card modal-card-lg">
+    <button
+      class="modal-close"
+      type="button"
+      aria-label="Close feedback form"
+      data-modal-close
+    >
+      ✕
+    </button>
+
+    <div class="eyebrow">SESSION FEEDBACK</div>
+    <h2 id="fb-form-title">Rate your diagnosis experience</h2>
+    <p class="modal-sub" data-fb-session-label>Session #1 · Category</p>
+
+    <form method="post" action="" class="feedback-form modal-form" data-fb-form>
+      <input type="hidden" name="source" value="{{ feedback_source }}">
+
+      <label>Overall rating</label>
+      <div class="star-picker" data-star-picker>
+        <input type="hidden" name="rating" value="5" data-star-input>
+        <div class="star-buttons" role="radiogroup" aria-label="Star rating">
+          {% for s in range(1, 6) %}
+            <button
+              type="button"
+              class="star-btn active"
+              data-star-value="{{ s }}"
+              aria-label="{{ s }} star{% if s > 1 %}s{% endif %}"
+            >
+              ★
+            </button>
+          {% endfor %}
+        </div>
+        <span class="star-label" data-star-label>5 / 5 · Excellent</span>
+      </div>
+
+      <label>Did TECHCARE help with your issue?</label>
+      <div class="helpful-pills">
+        <label class="helpful-option">
+          <input type="radio" name="helpful" value="Yes" checked>
+          <span>✓ Yes</span>
+        </label>
+        <label class="helpful-option">
+          <input type="radio" name="helpful" value="Partially">
+          <span>◐ Partially</span>
+        </label>
+        <label class="helpful-option">
+          <input type="radio" name="helpful" value="No">
+          <span>✕ Not really</span>
+        </label>
+      </div>
+
+      <label for="modal-fb-name">Your name (optional)</label>
+      <input
+        id="modal-fb-name"
+        type="text"
+        name="name"
+        maxlength="60"
+        placeholder="Leave blank for Anonymous"
+      >
+
+      <label for="modal-fb-comment">Your feedback</label>
+      <textarea
+        id="modal-fb-comment"
+        name="comment"
+        rows="3"
+        maxlength="500"
+        required
+        placeholder="Tell us how the diagnosis helped or how we can improve..."
+        data-char-input
+      ></textarea>
+      <div class="char-meta">
+        <span>Linked to this diagnosis session.</span>
+        <span data-char-count>0 / 500</span>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn primary" type="submit" style="flex: 1;">
+          Submit feedback →
+        </button>
+        <button class="btn secondary" type="button" data-modal-close>
+          Cancel
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if feedback_submitted %}
+  <div
+    class="modal-backdrop open"
+    data-feedback-modal
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="fb-thanks-title"
+  >
+    <div class="modal-card">
+      <button
+        class="modal-close"
+        type="button"
+        aria-label="Close popup"
+        data-modal-close
+      >
+        ✕
+      </button>
+      <div class="modal-icon">✓</div>
+      <div class="eyebrow">FEEDBACK RECEIVED</div>
+      <h2 id="fb-thanks-title">Thanks for submitting your feedback!</h2>
+      <p>
+        Your review has been recorded and is now visible on the Feedback page. Thank you for helping us improve TECHCARE.
+      </p>
+      <div class="modal-actions">
+        <a class="btn primary full" href="{{ url_for('feedback') }}">
+          View all feedback →
+        </a>
+        <button class="btn secondary full" type="button" data-modal-close>
+          Okay, got it
+        </button>
+      </div>
+    </div>
+  </div>
+{% endif %}

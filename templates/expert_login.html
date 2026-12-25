@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="login-card">
+    <div class="topic-icon">⌘</div>
+    <div class="eyebrow">RESTRICTED AREA</div>
+    <h1>Expert <em>workspace</em></h1>
+    <p>Sign in to search, edit, and preview all 37 hardware troubleshooting knowledge rules.</p>
+
+    <form method="post">
+      <label for="expert-password">Access password</label>
+      <div class="password-wrap">
+        <input
+          id="expert-password"
+          type="password"
+          name="password"
+          placeholder="Enter demo password"
+          required
+          data-password-input
+        >
+        <button
+          class="password-toggle"
+          type="button"
+          data-password-toggle
+        >
+          Show
+        </button>
+      </div>
+
+      <button class="btn primary full" type="submit">
+        Access workspace →
+      </button>
+    </form>
+
+    <div class="demo-box">
+      <span>Demo password: <code>techcare123</code></span>
+      <button class="btn secondary sm" type="button" data-fill-demo>
+        Auto-fill
+      </button>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="pagehead">
+    <div class="eyebrow">COMMUNITY REVIEWS</div>
+    <h1>User <em>feedback</em></h1>
+    <p>
+      Verified reviews submitted by users after completing a TECHCARE diagnostic session.
+    </p>
+  </div>
+
+  {% if items %}
+    <section class="feedback-overview">
+      <div class="overview-score-card">
+        <div class="eyebrow">AVERAGE RATING</div>
+        <div class="overview-big">
+          <b>{{ '%.1f'|format(avg_rating) }}</b>
+          <span>/ 5.0</span>
+        </div>
+        <div class="summary-stars" aria-hidden="true">
+          {% for s in range(1, 6) %}
+            <span class="{% if s <= avg_rating|round(0, 'common') %}filled{% endif %}">★</span>
+          {% endfor %}
+        </div>
+        <p>{{ items|length }} verified review(s) · <strong>{{ helpful_pct }}%</strong> found it helpful</p>
+      </div>
+
+      <div class="overview-bars-card">
+        <div class="eyebrow">RATING DISTRIBUTION</div>
+        <div class="rating-bars">
+          {% for row in star_breakdown %}
+            <div class="rating-bar-row">
+              <span class="bar-label">{{ row.star }} ★</span>
+              <div class="bar-track">
+                <i style="width: {{ row.pct }}%"></i>
+              </div>
+              <span class="bar-count">{{ row.count }}</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+
+    <div class="filter-bar">
+      <div class="filter-tabs">
+        <button class="filter-tab active" type="button" data-feedback-filter="all">
+          All ({{ items|length }})
+        </button>
+        {% for slug, t in topics.items() %}
+          <button class="filter-tab" type="button" data-feedback-filter="{{ slug }}">
+            {{ t.icon }} {{ t.name }}
+          </button>
+        {% endfor %}
+      </div>
+
+      {% if history_count %}
+        <a class="btn secondary sm" href="{{ url_for('history') }}">
+          Rate a session in History →
+        </a>
+      {% endif %}
+    </div>
+
+    <div class="feedback-grid">
+      {% for f in items %}
+        <article class="feedback-item" data-feedback-card data-topic="{{ f.topic }}">
+          <div class="feedback-item-top">
+            <div>
+              <strong>{{ f.name }}</strong>
+              <small>{{ f.created }}</small>
+            </div>
+            <span class="feedback-stars" aria-label="{{ f.rating }} out of 5 stars">
+              {% for s in range(1, 6) %}
+                <i class="{% if s <= f.rating %}filled{% endif %}">★</i>
+              {% endfor %}
+            </span>
+          </div>
+
+          <div class="feedback-tags">
+            <span class="topic-badge">
+              {{ topics[f.topic].icon }} {{ f.category }}
+            </span>
+            <span class="session-pill">Session #{{ f.record_id }}</span>
+            <span class="{% if f.helpful == 'Yes' %}pill-yes{% else %}pill-no{% endif %}">
+              Helpful: {{ f.helpful }}
+            </span>
+          </div>
+
+          <p>{{ f.comment }}</p>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty">
+      <div class="topic-icon">★</div>
+      <h2>No user feedback yet</h2>
+      <p>
+        Feedback is submitted from completed sessions in <strong>History</strong> so every review comes from a real diagnosis.
+      </p>
+      {% if history_count %}
+        <a class="btn primary" href="{{ url_for('history') }}">
+          Go to History to submit feedback →
+        </a>
+      {% else %}
+        <a class="btn primary" href="{{ url_for('diagnostics') }}">
+          Start a diagnosis first →
+        </a>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

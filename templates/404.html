@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="empty">
+    <div class="topic-icon">404</div>
+    <h1>Page not found</h1>
+    <p>The page you are looking for may have moved or the address is incorrect.</p>
+    <a class="btn primary" href="{{ url_for('home') }}">Back to homepage</a>
+  </div>
+{% endblock %}

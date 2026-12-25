@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="pagehead">
+    <div class="eyebrow">DIAGNOSTIC CENTER</div>
+    <h1>Select a <em>problem category</em></h1>
+    <p>Choose the issue you are experiencing to begin a guided assessment.</p>
+  </div>
+
+  <div class="cards">
+    {% for slug, t in topics.items() %}
+      <a
+        class="topic-card"
+        href="{{ url_for('diagnose', slug=slug) }}"
+        data-topic-card
+        data-title="{{ t.name }}"
+        data-keywords="{{ t.name }} {{ t.description }} {{ t.keywords }}"
+      >
+        <div class="topic-card-top">
+          <span class="topic-icon">{{ t.icon }}</span>
+          {% if in_progress.get(slug) %}
+            <span class="resume-pill">
+              In progress ({{ in_progress[slug] }}/{{ t.count }})
+            </span>
+          {% endif %}
+        </div>
+
+        <span class="tag">{{ t.tag }} · {{ t.count }} KNOWLEDGE RULES</span>
+        <h3>{{ t.name }}</h3>
+        <p>{{ t.description }}</p>
+
+        <span class="card-link">
+          {% if in_progress.get(slug) %}
+            Resume session →
+          {% else %}
+            Begin assessment →
+          {% endif %}
+        </span>
+      </a>
+    {% endfor %}
+  </div>
+{% endblock %}

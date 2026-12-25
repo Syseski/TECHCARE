@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="diagnostic-shell">
+    <div class="diag-topbar">
+      <a class="back" href="{{ url_for('diagnostics') }}">← All categories</a>
+
+      <div class="kbd-hint">
+        Shortcuts:
+        <kbd>Y</kbd> Yes
+        <kbd>N</kbd> No
+        {% if can_go_back %}
+          <kbd>⌫</kbd> Back
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="diag-layout">
+      <section class="question-panel">
+        <div class="eyebrow">{{ topic.icon }} {{ topic.name|upper }} · DIAGNOSTIC SESSION</div>
+
+        <div class="progress-meta">
+          <span>Question {{ step }} of {{ total }}</span>
+          <b>{{ progress }}% complete</b>
+        </div>
+
+        <div class="progress">
+          <i style="width: {{ progress }}%"></i>
+        </div>
+
+        <div class="step-dots" aria-hidden="true">
+          {% for idx in range(1, total + 1) %}
+            {% if idx < step %}
+              {% set prev = answered_list[idx - 1] %}
+              <span class="step-dot {% if prev.answer == 'Yes' %}done-yes{% else %}done-no{% endif %}"></span>
+            {% elif idx == step %}
+              <span class="step-dot current"></span>
+            {% else %}
+              <span class="step-dot"></span>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        <div class="question-number">
+          Question {{ '%02d'|format(step) }} · Rule R{{ '%02d'|format(question.id) }}
+        </div>
+
+        <h1>{{ question.question }}</h1>
+
+        <p class="hint">
+          Select <strong>Yes</strong> only when the full condition below applies. For <strong>AND</strong> conditions, all parts must be true; for <strong>OR</strong> conditions, at least one part must be true.
+        </p>
+
+        <form method="post" class="answer-actions" data-diagnostic-form>
+          <input type="hidden" name="rule_id" value="{{ question.id }}">
+          <button class="answer yes" name="answer" value="Yes" type="submit">
+            ✓ <span>Yes, this applies</span>
+            <kbd>Y</kbd>
+          </button>
+          <button class="answer no" name="answer" value="No" type="submit">
+            ✕ <span>No, skip</span>
+            <kbd>N</kbd>
+          </button>
+        </form>
+
+        <div class="diag-controls">
+          {% if can_go_back %}
+            <form
+              method="post"
+              action="{{ url_for('diagnose_back', slug=slug) }}"
+              data-back-form
+            >
+              <button class="btn ghost sm" type="submit">
+                ← Previous question
+              </button>
+            </form>
+          {% else %}
+            <span></span>
+          {% endif %}
+
+          <a class="restart" href="{{ url_for('new_session', slug=slug) }}">
+            Restart session ↻
+          </a>
+        </div>
+
+        <div class="rule-ref">
+          <span class="rule-ref-label">IF Condition:</span>
+          <span data-format-logic>{{ question['if'] }}</span>
+        </div>
+      </section>
+
+      <aside class="diag-aside">
+        <div class="eyebrow">SESSION PROGRESS</div>
+        <h3>Live tracker</h3>
+        <p>Your responses are matched against the approved knowledge rules in real time.</p>
+
+        <div class="aside-counters">
+          <div class="counter-box yes">
+            <b>{{ yes_count }}</b>
+            <span>Confirmed (Yes)</span>
+          </div>
+          <div class="counter-box">
+            <b>{{ no_count }}</b>
+            <span>Skipped (No)</span>
+          </div>
+        </div>
+
+        <div class="mini-step">
+          <b>01</b>
+          <span>Observe your computer symptom</span>
+        </div>
+        <div class="mini-step">
+          <b>02</b>
+          <span>Answer Yes or No (undo anytime)</span>
+        </div>
+        <div class="mini-step">
+          <b>03</b>
+          <span>Follow your custom action checklist</span>
+        </div>
+
+        {% if answered_list %}
+          <div class="answer-trail">
+            <h4>Answered so far ({{ answered_list|length }})</h4>
+            <div class="trail-list">
+              {% for item in answered_list|reverse %}
+                <div class="trail-item">
+                  <span class="trail-q" title="{{ item.question }}">
+                    Q{{ '%02d'|format(item.step) }} · {{ item.question }}
+                  </span>
+                  <span class="{% if item.answer == 'Yes' %}pill-yes{% else %}pill-no{% endif %}">
+                    {{ item.answer }}
+                  </span>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      </aside>
+    </div>
+  </div>
+{% endblock %}

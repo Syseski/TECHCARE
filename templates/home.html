@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <section class="hero">
+    <div>
+      <div class="eyebrow eyebrow-pill">
+        <span class="eyebrow-dot"></span>
+        SMARTER TROUBLESHOOTING STARTS HERE
+      </div>
+
+      <h1>Diagnose your computer.<br><em>Get back to work.</em></h1>
+
+      <p class="lead">
+        A guided hardware troubleshooting assistant that pinpoints likely causes and clear step-by-step actions for common computer issues in minutes.
+      </p>
+
+      <div class="hero-actions">
+        <a class="btn primary" href="{{ url_for('diagnostics') }}">
+          Start troubleshooting <b>→</b>
+        </a>
+      </div>
+
+      <div class="trust">
+        <span><i>✓</i> Guided Yes/No steps</span>
+        <span><i>✓</i> 37 IF–THEN knowledge rules</span>
+        <span><i>✓</i> Instant action checklist</span>
+      </div>
+    </div>
+
+    <div class="hero-art" aria-hidden="true">
+      <div class="orbit orbit1"></div>
+      <div class="orbit orbit2"></div>
+      <div class="laptop">
+        <div class="screen">
+          <div class="screen-top">
+            <span class="screen-dots">
+              <i></i>
+              <i></i>
+              <i></i>
+            </span>
+            <span>TECHCARE DIAGNOSTICS</span>
+          </div>
+          <div class="pulse">✦</div>
+          <div class="screen-bars">
+            <div class="screen-line"></div>
+            <div class="screen-line short"></div>
+          </div>
+          <div class="screen-chip" data-hero-ticker>SYSTEM CHECK · READY</div>
+        </div>
+        <div class="keyboard"></div>
+      </div>
+      <div class="floating f1">✦ Knowledge-based engine</div>
+      <div class="floating f2">⚡ 37 IF–THEN rules</div>
+    </div>
+  </section>
+
+  <section class="stats">
+    <div>
+      <b>03</b>
+      <span>Hardware issue categories</span>
+    </div>
+    <div>
+      <b>37</b>
+      <span>Verified knowledge rules</span>
+    </div>
+    <div>
+      <b>Yes / No</b>
+      <span>Fast interactive responses</span>
+    </div>
+    <div>
+      <b>{{ records }}</b>
+      <span>Session(s) recorded</span>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">SELECT A PROBLEM</div>
+        <h2>What is happening to your computer?</h2>
+        <p>Choose the symptom category that best describes your issue.</p>
+      </div>
+      <a class="textlink" href="{{ url_for('diagnostics') }}">View all topics →</a>
+    </div>
+
+    <div class="cards">
+      {% for slug, t in topics.items() %}
+        <a
+          class="topic-card"
+          href="{{ url_for('diagnose', slug=slug) }}"
+          data-topic-card
+          data-title="{{ t.name }}"
+          data-keywords="{{ t.name }} {{ t.description }} {{ t.keywords }}"
+        >
+          <div class="topic-card-top">
+            <span class="topic-icon">{{ t.icon }}</span>
+            {% if in_progress.get(slug) %}
+              <span class="resume-pill">
+                In progress ({{ in_progress[slug] }}/{{ t.count }})
+              </span>
+            {% endif %}
+          </div>
+
+          <span class="tag">{{ t.tag }} · {{ t.count }} RULES</span>
+          <h3>{{ t.name }}</h3>
+          <p>{{ t.description }}</p>
+
+          <span class="card-link">
+            {% if in_progress.get(slug) %}
+              Continue diagnosis →
+            {% else %}
+              Start diagnosis →
+            {% endif %}
+          </span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="notice">
+    <div class="notice-icon">ⓘ</div>
+    <div>
+      <b>Before you begin</b>
+      <p>
+        Answer each question based on what you can directly observe. You can go back to the previous question anytime or use keyboard shortcuts (<kbd>Y</kbd> / <kbd>N</kbd>). If a step involves opening hardware or handling internal components, seek help from a qualified technician.
+      </p>
+    </div>
+  </section>
+{% endblock %}

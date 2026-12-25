@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="pagehead">
+    <a class="back" href="{{ url_for('expert_dashboard') }}">← Back to workspace</a>
+    <div class="eyebrow" style="margin-top: 12px;">KNOWLEDGE PREVIEW</div>
+    <h1>{{ topic.icon }} {{ topic.name }} <em>rules</em></h1>
+    <p>
+      Preview of all {{ rules|length }} source rules in this category before testing the user-facing diagnosis.
+    </p>
+  </div>
+
+  <div class="flow-list">
+    {% for r in rules %}
+      <div class="flow-item">
+        <span>R{{ '%02d'|format(r.id) }}</span>
+        <div>
+          <b>{{ r.question }}</b>
+          <p>
+            IF <span data-format-logic>{{ r['if'] }}</span>
+          </p>
+          <small>
+            THEN {{ r.cause }}{% if r.cause and r.action %} · {% endif %}{{ r.action }}
+          </small>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="result-actions">
+    <a class="btn primary" href="{{ url_for('diagnose', slug=slug) }}">
+      Test user diagnosis →
+    </a>
+    <a class="btn secondary" href="{{ url_for('expert_dashboard') }}">
+      Back to workspace
+    </a>
+  </div>
+{% endblock %}
