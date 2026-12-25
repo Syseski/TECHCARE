@@ -2,30 +2,50 @@
 
 {% block content %}
   <div class="pagehead">
-    <div class="eyebrow">YOUR ACTIVITY</div>
+    <div class="eyebrow">
+      {% if is_expert %}
+        ALL SYSTEM SESSIONS (EXPERT VIEW)
+      {% elif current_user %}
+        PERSONAL ACCOUNT HISTORY · {{ current_user.username|upper }}
+      {% else %}
+        GUEST SESSION HISTORY
+      {% endif %}
+    </div>
     <h1>Consultation <em>history</em></h1>
     <p>
-      Review completed diagnostic sessions and submit feedback for your troubleshooting experience.
+      Review your saved diagnostic sessions (stored permanently in SQLite) and submit feedback.
     </p>
   </div>
+
+  {% if not current_user and not is_expert %}
+    <div class="info-banner" style="margin-top: 0;">
+      <div class="notice-icon">👤</div>
+      <div>
+        <b>Using Guest Mode</b>
+        <p>
+          Your history is saved to this browser. <a class="textlink" href="{{ url_for('user_login') }}">Sign in</a> or <a class="textlink" href="{{ url_for('user_register') }}">create a free account</a> to access your personal history from any device.
+        </p>
+      </div>
+    </div>
+  {% endif %}
 
   {% if rows %}
     <div class="stats expert-stats">
       <div>
         <b>{{ rows|length }}</b>
-        <span>Completed session(s)</span>
+        <span>Saved session(s)</span>
       </div>
       <div>
-        <b>{{ total_matched }}</b>
-        <span>Total rules matched</span>
+        <b>{{ backward_count }}</b>
+        <span>Backward Chaining</span>
+      </div>
+      <div>
+        <b>{{ forward_count }}</b>
+        <span>Forward Chaining</span>
       </div>
       <div>
         <b>{{ feedback_count }}</b>
-        <span>Feedback submitted</span>
-      </div>
-      <div>
-        <b>Active</b>
-        <span>In-memory session store</span>
+        <span>Total reviews</span>
       </div>
     </div>
 
@@ -52,8 +72,9 @@
           <tr>
             <th>SESSION</th>
             <th>CATEGORY</th>
+            <th>ENGINE</th>
+            <th>RESULT</th>
             <th>DATE & TIME</th>
-            <th>MATCHED RULES</th>
             <th>FEEDBACK</th>
             <th></th>
           </tr>
@@ -61,18 +82,29 @@
         <tbody>
           {% for r in rows %}
             <tr data-history-row data-topic="{{ r.topic }}">
-              <td><strong>#{{ r.id }}</strong></td>
+              <td>
+                <strong>#{{ r.id }}</strong>
+                {% if is_expert and r.username %}
+                  <br><small style="color: var(--muted-light);">{{ r.username }}</small>
+                {% endif %}
+              </td>
               <td>
                 <span class="topic-badge">
                   {{ topics[r.topic].icon }} {{ topics[r.topic].name }}
                 </span>
               </td>
-              <td>{{ r.created }}</td>
               <td>
-                <span class="{% if r.matched %}pill-yes{% else %}pill-no{% endif %}">
-                  {{ r.matched|length }} matched
+                <span class="mode-badge {{ r.engine_mode }}">
+                  {{ r.engine_mode|title }}
                 </span>
               </td>
+              <td>
+                <strong>{{ r.final_code or '—' }}</strong>
+                <div style="font-size: 12px; color: var(--muted); max-width: 240px;">
+                  {{ r.possible_cause or r.final_recommendation }}
+                </div>
+              </td>
+              <td>{{ r.created_at }}</td>
               <td>
                 {% if r.feedback_rating %}
                   <span class="pill-yes">✓ Rated {{ r.feedback_rating }}★</span>
@@ -90,7 +122,7 @@
               </td>
               <td>
                 <a class="textlink" href="{{ url_for('result', record_id=r.id) }}">
-                  View summary →
+                  View →
                 </a>
               </td>
             </tr>
@@ -103,7 +135,7 @@
       <div class="topic-icon">◷</div>
       <h2>No diagnostic sessions yet</h2>
       <p>
-        Your completed assessments will appear here, where you can review results and submit feedback.
+        Complete a Backward or Forward Chaining diagnosis and your saved results will appear here permanently.
       </p>
       <a class="btn primary" href="{{ url_for('diagnostics') }}">
         Start your first diagnosis →

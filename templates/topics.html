@@ -4,39 +4,55 @@
   <div class="pagehead">
     <div class="eyebrow">DIAGNOSTIC CENTER</div>
     <h1>Select a <em>problem category</em></h1>
-    <p>Choose the issue you are experiencing to begin a guided assessment.</p>
+    <p>Choose your hardware issue and preferred inference engine to begin.</p>
+  </div>
+
+  <div class="mode-compare">
+    <div class="mode-card">
+      <span class="mode-badge backward">BACKWARD CHAINING · RECOMMENDED</span>
+      <h3>Smart Guided Diagnosis</h3>
+      <p>
+        Goal-driven branching tree (R1–R23 → C1–C22). Asks only 3–6 targeted questions, explains <strong>WHY</strong> each question is asked, and shows <strong>HOW</strong> the diagnosis was proven with official HP/Dell/ASUS sources.
+      </p>
+    </div>
+    <div class="mode-card">
+      <span class="mode-badge forward">FORWARD CHAINING</span>
+      <h3>Multi-Symptom Rule Scan</h3>
+      <p>
+        Data-driven IF–THEN engine (CT1–CT14, ND1–ND12, OH1–OH12). Tick all symptoms you observe at once; the engine fires every matching rule and automatically chains reclassifications.
+      </p>
+    </div>
   </div>
 
   <div class="cards">
     {% for slug, t in topics.items() %}
-      <a
-        class="topic-card"
-        href="{{ url_for('diagnose', slug=slug) }}"
-        data-topic-card
-        data-title="{{ t.name }}"
-        data-keywords="{{ t.name }} {{ t.description }} {{ t.keywords }}"
-      >
+      <div class="topic-card topic-card-dual">
         <div class="topic-card-top">
           <span class="topic-icon">{{ t.icon }}</span>
           {% if in_progress.get(slug) %}
             <span class="resume-pill">
-              In progress ({{ in_progress[slug] }}/{{ t.count }})
+              In progress ({{ in_progress[slug] }} answered)
             </span>
           {% endif %}
         </div>
 
-        <span class="tag">{{ t.tag }} · {{ t.count }} KNOWLEDGE RULES</span>
+        <span class="tag">{{ t.tag }} · {{ t.count }} RULES</span>
         <h3>{{ t.name }}</h3>
         <p>{{ t.description }}</p>
 
-        <span class="card-link">
-          {% if in_progress.get(slug) %}
-            Resume session →
-          {% else %}
-            Begin assessment →
-          {% endif %}
-        </span>
-      </a>
+        <div class="card-dual-actions">
+          <a class="btn primary sm" href="{{ url_for('diagnose', slug=slug) }}">
+            {% if in_progress.get(slug) %}
+              Resume Guided (Backward) →
+            {% else %}
+              Guided (Backward) →
+            {% endif %}
+          </a>
+          <a class="btn secondary sm" href="{{ url_for('diagnose_forward', slug=slug) }}">
+            Symptom Scan (Forward)
+          </a>
+        </div>
+      </div>
     {% endfor %}
   </div>
 {% endblock %}

@@ -63,6 +63,7 @@
         type="text"
         name="name"
         maxlength="60"
+        value="{{ current_user.username if current_user else '' }}"
         placeholder="Leave blank for Anonymous"
       >
 

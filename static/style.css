@@ -2583,6 +2583,432 @@ textarea {
   margin-top: 0;
 }
 
+/* User Auth & Account Nav */
+.nav-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-signin {
+  color: var(--ink-soft);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-strong);
+  background: #fff;
+  transition: all 0.2s var(--ease);
+}
+
+.user-signin:hover,
+.user-signin.active {
+  border-color: var(--pink);
+  color: var(--hot);
+  background: var(--pale);
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--pale);
+  color: var(--hot);
+  border: 1px solid #f7cbe0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.user-signout {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  text-decoration: none;
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.user-signout:hover {
+  color: var(--hot);
+  background: var(--pale);
+}
+
+.auth-footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Dual Engine Cards & Mode Badges */
+.mode-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-bottom: 26px;
+}
+
+.mode-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 22px 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.mode-card h3 {
+  font-size: 18px;
+  margin: 10px 0 6px;
+}
+
+.mode-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.mode-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 99px;
+}
+
+.mode-badge.backward {
+  background: var(--pale);
+  color: var(--hot);
+  border: 1px solid #f7c7df;
+}
+
+.mode-badge.forward {
+  background: #eef4ff;
+  color: #2b55b8;
+  border: 1px solid #c9dbff;
+}
+
+.topic-card-dual {
+  cursor: default;
+}
+
+.card-dual-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* Backward Chaining WHY Box & Hypothesis Selector */
+.diag-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.why-box {
+  margin-top: 18px;
+  border: 1.5px solid #f4c8de;
+  border-radius: 14px;
+  background: #fffafd;
+  overflow: hidden;
+}
+
+.why-box summary {
+  padding: 13px 16px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hot);
+  list-style: none;
+}
+
+.why-box summary::-webkit-details-marker {
+  display: none;
+}
+
+.why-box summary small {
+  color: var(--muted-light);
+  font-weight: 600;
+}
+
+.why-body {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+.why-goal {
+  font-size: 13.5px;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.why-note {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+
+.why-conditions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.why-cond {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.why-cond.needed {
+  background: var(--pale);
+  border-color: #f3a4c9;
+}
+
+.why-cond.known {
+  background: #f5fcf8;
+  border-color: var(--green-line);
+}
+
+.why-cond small {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.why-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 36px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: var(--pale);
+  color: var(--hot);
+  font: 800 11px 'Plus Jakarta Sans', sans-serif;
+}
+
+.why-state {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.why-cond.needed .why-state {
+  color: var(--hot);
+}
+
+.why-cond.known .why-state {
+  color: var(--green);
+}
+
+.hyp-form {
+  margin: 10px 0 16px;
+}
+
+.hyp-form select {
+  font-size: 12.5px;
+  padding: 10px 12px;
+}
+
+/* Forward Chaining Symptom Checklist */
+.forward-shell {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 28px;
+  box-shadow: var(--shadow);
+}
+
+.forward-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.symptom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.symptom-option {
+  margin: 0;
+  cursor: pointer;
+}
+
+.symptom-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.symptom-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: #fffafd;
+  transition: all 0.2s var(--ease);
+  height: 100%;
+}
+
+.symptom-box:hover {
+  border-color: #f3a4c9;
+  background: #fff;
+}
+
+.symptom-check-ui {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.5px solid var(--line-strong);
+  background: #fff;
+  color: transparent;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  flex-shrink: 0;
+  margin-top: 1px;
+  transition: all 0.15s ease;
+}
+
+.symptom-box strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.symptom-box small {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--muted-light);
+}
+
+.symptom-option input:checked + .symptom-box {
+  border-color: var(--pink);
+  background: var(--pale);
+  box-shadow: 0 0 0 3px rgba(233, 50, 138, 0.12);
+}
+
+.symptom-option input:checked + .symptom-box .symptom-check-ui {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: #fff;
+}
+
+.forward-submit-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+/* Explanation HOW & Official Sources */
+.explain-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 26px 28px;
+  margin: 22px 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.explain-card h2 {
+  font-size: 21px;
+  margin: 8px 0 6px;
+}
+
+.proof-steps {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.proof-row {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fffafd;
+  border: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.proof-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.sources-block {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.sources-block h4 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted-light);
+  margin: 0 0 10px;
+}
+
+.source-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.source-pill {
+  background: #fff5fa;
+  border: 1px solid #f5cbe0;
+  color: var(--ink-soft);
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.source-pill strong {
+  color: var(--hot);
+  margin-right: 4px;
+}
+
 .modal-close {
   position: absolute;
   top: 14px;
@@ -2683,7 +3109,9 @@ footer {
   .edit-grid,
   .feedback-layout,
   .feedback-overview,
-  .feedback-grid {
+  .feedback-grid,
+  .mode-compare,
+  .symptom-grid {
     grid-template-columns: 1fr;
   }
 
@@ -2731,8 +3159,15 @@ footer {
     margin: 6px 0;
   }
 
+  .nav-account {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .user-signin,
   .top nav .expert-pill {
     justify-content: center;
+    text-align: center;
   }
 
   .wrap {

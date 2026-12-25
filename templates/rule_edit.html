@@ -4,11 +4,11 @@
   <div class="pagehead">
     <a class="back" href="{{ url_for('expert_dashboard') }}">← Back to workspace</a>
     <div class="eyebrow" style="margin-top: 12px;">
-      RULE R{{ '%02d'|format(rule.id) }} · {{ topic.name|upper }}
+      RULE {{ rule.id }} · {{ topic.name|upper }}
     </div>
     <h1>Edit <em>display content</em></h1>
     <p>
-      Update the question wording, cause, or action. Watch the live user preview update as you type.
+      Changes are saved permanently to SQLite. Watch the live user preview update as you type.
     </p>
   </div>
 
@@ -16,11 +16,11 @@
     <div class="edit-card">
       <div class="source-rule">
         <b>Original IF condition</b>
-        <p data-format-logic>{{ rule['if'] }}</p>
+        <p data-format-logic>{{ rule.if_display }}</p>
       </div>
 
       <form method="post">
-        <label for="rule-question">Diagnostic question</label>
+        <label for="rule-question">Diagnostic description / question</label>
         <textarea
           id="rule-question"
           name="question"
@@ -48,7 +48,7 @@
         >{{ rule.action }}</textarea>
 
         <div class="form-actions">
-          <button class="btn primary" type="submit">Save changes</button>
+          <button class="btn primary" type="submit">Save to database</button>
           <a class="btn secondary" href="{{ url_for('expert_dashboard') }}">Cancel</a>
         </div>
       </form>
@@ -60,7 +60,7 @@
 
       <div class="matched" style="margin-top: 18px;">
         <div class="matched-top">
-          <span>RULE R{{ '%02d'|format(rule.id) }}</span>
+          <span>RULE {{ rule.id }}</span>
           <span class="match-pill">PREVIEW</span>
         </div>
         <h3 data-live-output="cause" style="margin-top: 10px;">

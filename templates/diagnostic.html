@@ -5,60 +5,66 @@
     <div class="diag-topbar">
       <a class="back" href="{{ url_for('diagnostics') }}">← All categories</a>
 
-      <div class="kbd-hint">
-        Shortcuts:
-        <kbd>Y</kbd> Yes
-        <kbd>N</kbd> No
-        {% if can_go_back %}
-          <kbd>⌫</kbd> Back
-        {% endif %}
+      <div class="diag-topbar-right">
+        <a class="btn ghost sm" href="{{ url_for('diagnose_forward', slug=slug) }}">
+          Switch to Forward Chaining ⇄
+        </a>
+        <div class="kbd-hint">
+          Shortcuts:
+          <kbd>Y</kbd> Yes
+          <kbd>N</kbd> No
+          {% if can_go_back %}
+            <kbd>⌫</kbd> Back
+          {% endif %}
+        </div>
       </div>
     </div>
 
+    {% if rejected_hypothesis %}
+      <div class="flash error" style="margin-top: 14px;">
+        <span>
+          <strong>Hypothesis [{{ rejected_hypothesis.did }}] {{ rejected_hypothesis.cause }} ruled out.</strong>
+          Continuing full backward diagnosis using your answers so far...
+        </span>
+      </div>
+    {% endif %}
+
     <div class="diag-layout">
       <section class="question-panel">
-        <div class="eyebrow">{{ topic.icon }} {{ topic.name|upper }} · DIAGNOSTIC SESSION</div>
+        <div class="eyebrow">
+          {{ topic.icon }} {{ topic.name|upper }} · BACKWARD CHAINING
+        </div>
 
         <div class="progress-meta">
-          <span>Question {{ step }} of {{ total }}</span>
-          <b>{{ progress }}% complete</b>
+          <span>Question {{ step }} (adaptive branching)</span>
+          <b>Testing {{ why.goal_id }}</b>
         </div>
 
         <div class="progress">
           <i style="width: {{ progress }}%"></i>
         </div>
 
-        <div class="step-dots" aria-hidden="true">
-          {% for idx in range(1, total + 1) %}
-            {% if idx < step %}
-              {% set prev = answered_list[idx - 1] %}
-              <span class="step-dot {% if prev.answer == 'Yes' %}done-yes{% else %}done-no{% endif %}"></span>
-            {% elif idx == step %}
-              <span class="step-dot current"></span>
-            {% else %}
-              <span class="step-dot"></span>
-            {% endif %}
-          {% endfor %}
-        </div>
-
         <div class="question-number">
-          Question {{ '%02d'|format(step) }} · Rule R{{ '%02d'|format(question.id) }}
+          Q{{ '%02d'|format(step) }} · Node {{ question.qid }}
+          {% if active_hypothesis %}
+            · Suspected: {{ active_hypothesis }}
+          {% endif %}
         </div>
 
-        <h1>{{ question.question }}</h1>
+        <h1>{{ question.text }}</h1>
 
         <p class="hint">
-          Select <strong>Yes</strong> only when the full condition below applies. For <strong>AND</strong> conditions, all parts must be true; for <strong>OR</strong> conditions, at least one part must be true.
+          Choose the option that best matches what you observe. Need to know why the engine is asking this? Open the <strong>WHY</strong> explanation below.
         </p>
 
         <form method="post" class="answer-actions" data-diagnostic-form>
-          <input type="hidden" name="rule_id" value="{{ question.id }}">
-          <button class="answer yes" name="answer" value="Yes" type="submit">
-            ✓ <span>Yes, this applies</span>
+          <input type="hidden" name="qid" value="{{ question.qid }}">
+          <button class="answer yes" name="answer" value="yes" type="submit">
+            ✓ <span>{{ question.yes_text }}</span>
             <kbd>Y</kbd>
           </button>
-          <button class="answer no" name="answer" value="No" type="submit">
-            ✕ <span>No, skip</span>
+          <button class="answer no" name="answer" value="no" type="submit">
+            ✕ <span>{{ question.no_text }}</span>
             <kbd>N</kbd>
           </button>
         </form>
@@ -83,52 +89,86 @@
           </a>
         </div>
 
-        <div class="rule-ref">
-          <span class="rule-ref-label">IF Condition:</span>
-          <span data-format-logic>{{ question['if'] }}</span>
-        </div>
+        <details class="why-box">
+          <summary>
+            <span>✦ WHY am I being asked this question?</span>
+            <small>Rule {{ why.rule_id }}</small>
+          </summary>
+          <div class="why-body">
+            <div class="why-goal">
+              <strong>Hypothesis being tested:</strong>
+              <span>[{{ why.goal_id }}] {{ why.goal_cause }}</span>
+            </div>
+            <p class="why-note">
+              Condition {{ why.step }} of {{ why.total_conditions }} in <code>{{ why.rule_id }}</code> is not known yet:
+            </p>
+            <ul class="why-conditions">
+              {% for cond in why.conditions %}
+                <li class="why-cond {{ cond.state }}">
+                  <span class="why-badge">{{ cond.qid }}</span>
+                  <div>
+                    <strong>{{ cond.text }}</strong>
+                    <small>Needs: "{{ cond.expected }}"</small>
+                  </div>
+                  <span class="why-state">
+                    {% if cond.state == 'known' %}
+                      ✓ Known
+                    {% elif cond.state == 'needed' %}
+                      ← Asking now
+                    {% else %}
+                      Pending
+                    {% endif %}
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        </details>
       </section>
 
       <aside class="diag-aside">
-        <div class="eyebrow">SESSION PROGRESS</div>
-        <h3>Live tracker</h3>
-        <p>Your responses are matched against the approved knowledge rules in real time.</p>
+        <div class="eyebrow">BACKWARD ENGINE</div>
+        <h3>Hypothesis tester</h3>
+        <p>Suspect a specific cause? Select it to test directly first, or leave on Auto mode.</p>
 
-        <div class="aside-counters">
-          <div class="counter-box yes">
-            <b>{{ yes_count }}</b>
-            <span>Confirmed (Yes)</span>
-          </div>
-          <div class="counter-box">
-            <b>{{ no_count }}</b>
-            <span>Skipped (No)</span>
-          </div>
-        </div>
+        <form method="get" action="{{ url_for('diagnose', slug=slug) }}" class="hyp-form">
+          <select name="hypothesis" onchange="this.form.submit()">
+            <option value="">Auto-diagnose all causes</option>
+            {% for h in hypotheses %}
+              <option
+                value="{{ h.did }}"
+                {% if active_hypothesis == h.did %}selected{% endif %}
+              >
+                [{{ h.did }}] {{ h.cause }}
+              </option>
+            {% endfor %}
+          </select>
+        </form>
 
         <div class="mini-step">
           <b>01</b>
-          <span>Observe your computer symptom</span>
+          <span>Goal-driven branching asks only needed questions</span>
         </div>
         <div class="mini-step">
           <b>02</b>
-          <span>Answer Yes or No (undo anytime)</span>
+          <span>Click <strong>WHY</strong> anytime to inspect reasoning</span>
         </div>
         <div class="mini-step">
           <b>03</b>
-          <span>Follow your custom action checklist</span>
+          <span>Get <strong>HOW</strong> proof + HP/Dell/ASUS sources</span>
         </div>
 
         {% if answered_list %}
           <div class="answer-trail">
-            <h4>Answered so far ({{ answered_list|length }})</h4>
+            <h4>Working memory ({{ answered_list|length }})</h4>
             <div class="trail-list">
               {% for item in answered_list|reverse %}
                 <div class="trail-item">
-                  <span class="trail-q" title="{{ item.question }}">
-                    Q{{ '%02d'|format(item.step) }} · {{ item.question }}
+                  <span class="trail-q" title="{{ item.text }}">
+                    {{ item.qid }} · {{ item.text }}
                   </span>
-                  <span class="{% if item.answer == 'Yes' %}pill-yes{% else %}pill-no{% endif %}">
-                    {{ item.answer }}
+                  <span class="{% if item.answer == 'yes' %}pill-yes{% else %}pill-no{% endif %}">
+                    {{ item.answer|upper }}
                   </span>
                 </div>
               {% endfor %}

@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="diagnostic-shell">
+    <div class="diag-topbar">
+      <a class="back" href="{{ url_for('diagnostics') }}">← All categories</a>
+
+      <a class="btn ghost sm" href="{{ url_for('diagnose', slug=slug) }}">
+        Switch to Backward Chaining ⇄
+      </a>
+    </div>
+
+    <div class="pagehead" style="padding-top: 22px;">
+      <div class="eyebrow">{{ topic.icon }} {{ topic.name|upper }} · FORWARD CHAINING ENGINE</div>
+      <h1>Select all <em>observed symptoms</em></h1>
+      <p>
+        Tick every condition that applies to your computer. The Forward Chaining engine will evaluate all IF–THEN rules (including AND, OR, NOT, and automatic reclassification chaining).
+      </p>
+    </div>
+
+    <form method="post" class="forward-shell" data-forward-form>
+      <div class="forward-toolbar">
+        <span class="eyebrow" data-symptom-selected-count>0 symptom(s) selected</span>
+        <button class="btn ghost sm" type="reset" data-symptom-reset>
+          Clear selection
+        </button>
+      </div>
+
+      <div class="symptom-grid">
+        {% for key, label in symptoms %}
+          <label class="symptom-option">
+            <input type="checkbox" name="symptoms" value="{{ key }}" data-symptom-checkbox>
+            <span class="symptom-box">
+              <span class="symptom-check-ui" aria-hidden="true">✓</span>
+              <span>
+                <strong>{{ label }}</strong>
+                <small>Fact key: <code>{{ key }}</code></small>
+              </span>
+            </span>
+          </label>
+        {% endfor %}
+      </div>
+
+      <div class="forward-submit-bar">
+        <button class="btn primary" type="submit">
+          Run Forward Chaining Diagnosis →
+        </button>
+        <a class="btn secondary" href="{{ url_for('diagnose', slug=slug) }}">
+          Use Guided Backward Mode instead
+        </a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

@@ -5,25 +5,30 @@
     <div>
       <div class="eyebrow eyebrow-pill">
         <span class="eyebrow-dot"></span>
-        SMARTER TROUBLESHOOTING STARTS HERE
+        DUAL-ENGINE HARDWARE EXPERT SYSTEM
       </div>
 
       <h1>Diagnose your computer.<br><em>Get back to work.</em></h1>
 
       <p class="lead">
-        A guided hardware troubleshooting assistant that pinpoints likely causes and clear step-by-step actions for common computer issues in minutes.
+        Powered by both <strong>Backward Chaining</strong> (with WHY / HOW explanations) and <strong>Forward Chaining</strong> rule inference to pinpoint hardware faults and step-by-step solutions.
       </p>
 
       <div class="hero-actions">
         <a class="btn primary" href="{{ url_for('diagnostics') }}">
           Start troubleshooting <b>→</b>
         </a>
+        {% if not current_user %}
+          <a class="btn secondary" href="{{ url_for('user_login') }}">
+            Sign in for private history
+          </a>
+        {% endif %}
       </div>
 
       <div class="trust">
-        <span><i>✓</i> Guided Yes/No steps</span>
-        <span><i>✓</i> 37 IF–THEN knowledge rules</span>
-        <span><i>✓</i> Instant action checklist</span>
+        <span><i>✓</i> Backward & Forward Chaining</span>
+        <span><i>✓</i> WHY & HOW Explanations</span>
+        <span><i>✓</i> Persistent SQLite History</span>
       </div>
     </div>
 
@@ -49,8 +54,8 @@
         </div>
         <div class="keyboard"></div>
       </div>
-      <div class="floating f1">✦ Knowledge-based engine</div>
-      <div class="floating f2">⚡ 37 IF–THEN rules</div>
+      <div class="floating f1">✦ Backward + WHY/HOW</div>
+      <div class="floating f2">⚡ Forward Chaining</div>
     </div>
   </section>
 
@@ -60,16 +65,16 @@
       <span>Hardware issue categories</span>
     </div>
     <div>
-      <b>37</b>
-      <span>Verified knowledge rules</span>
+      <b>02</b>
+      <span>Inference engines integrated</span>
     </div>
     <div>
-      <b>Yes / No</b>
-      <span>Fast interactive responses</span>
+      <b>38 + 22</b>
+      <span>Forward rules & diagnoses</span>
     </div>
     <div>
       <b>{{ records }}</b>
-      <span>Session(s) recorded</span>
+      <span>Saved diagnosis session(s)</span>
     </div>
   </section>
 
@@ -78,25 +83,19 @@
       <div>
         <div class="eyebrow">SELECT A PROBLEM</div>
         <h2>What is happening to your computer?</h2>
-        <p>Choose the symptom category that best describes your issue.</p>
+        <p>Choose a category to start Smart Guided Diagnosis (Backward Chaining) or Symptom Scan (Forward Chaining).</p>
       </div>
-      <a class="textlink" href="{{ url_for('diagnostics') }}">View all topics →</a>
+      <a class="textlink" href="{{ url_for('diagnostics') }}">Compare modes →</a>
     </div>
 
     <div class="cards">
       {% for slug, t in topics.items() %}
-        <a
-          class="topic-card"
-          href="{{ url_for('diagnose', slug=slug) }}"
-          data-topic-card
-          data-title="{{ t.name }}"
-          data-keywords="{{ t.name }} {{ t.description }} {{ t.keywords }}"
-        >
+        <div class="topic-card topic-card-dual">
           <div class="topic-card-top">
             <span class="topic-icon">{{ t.icon }}</span>
             {% if in_progress.get(slug) %}
               <span class="resume-pill">
-                In progress ({{ in_progress[slug] }}/{{ t.count }})
+                In progress ({{ in_progress[slug] }} answered)
               </span>
             {% endif %}
           </div>
@@ -105,14 +104,19 @@
           <h3>{{ t.name }}</h3>
           <p>{{ t.description }}</p>
 
-          <span class="card-link">
-            {% if in_progress.get(slug) %}
-              Continue diagnosis →
-            {% else %}
-              Start diagnosis →
-            {% endif %}
-          </span>
-        </a>
+          <div class="card-dual-actions">
+            <a class="btn primary sm" href="{{ url_for('diagnose', slug=slug) }}">
+              {% if in_progress.get(slug) %}
+                Continue Guided (Backward) →
+              {% else %}
+                Guided Diagnosis (Backward) →
+              {% endif %}
+            </a>
+            <a class="btn secondary sm" href="{{ url_for('diagnose_forward', slug=slug) }}">
+              Symptom Scan (Forward)
+            </a>
+          </div>
+        </div>
       {% endfor %}
     </div>
   </section>
@@ -120,9 +124,9 @@
   <section class="notice">
     <div class="notice-icon">ⓘ</div>
     <div>
-      <b>Before you begin</b>
+      <b>Two ways to diagnose</b>
       <p>
-        Answer each question based on what you can directly observe. You can go back to the previous question anytime or use keyboard shortcuts (<kbd>Y</kbd> / <kbd>N</kbd>). If a step involves opening hardware or handling internal components, seek help from a qualified technician.
+        Use <strong>Guided Diagnosis (Backward Chaining)</strong> for fast branching questions with live <em>WHY</em> &amp; <em>HOW</em> explanations, or use <strong>Symptom Scan (Forward Chaining)</strong> to tick all observed symptoms at once and fire matching IF–THEN rules automatically.
       </p>
     </div>
   </section>

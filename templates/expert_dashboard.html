@@ -3,9 +3,11 @@
 {% block content %}
   <div class="workspace-head">
     <div>
-      <div class="eyebrow">KNOWLEDGE AUTHORING</div>
+      <div class="eyebrow">KNOWLEDGE AUTHORING · PERSISTENT SQLITE</div>
       <h1>Expert <em>workspace</em></h1>
-      <p>Search, filter, preview, and edit the 37 source-derived IF–THEN rules used by TECHCARE.</p>
+      <p>
+        Manage both the Forward Chaining IF–THEN rules ({{ configured }} rules) and inspect the Backward Chaining decision tree ({{ bc_questions|length }} nodes → {{ bc_diagnoses|length }} diagnoses).
+      </p>
     </div>
     <a class="btn secondary" href="{{ url_for('expert_logout') }}">Sign out</a>
   </div>
@@ -13,29 +15,19 @@
   <div class="stats expert-stats">
     <div>
       <b>{{ configured }}</b>
-      <span>Total source rules</span>
+      <span>Forward Chaining rules</span>
     </div>
     <div>
-      <b>14</b>
-      <span>Cannot Turn On</span>
+      <b>{{ bc_rule_count }}</b>
+      <span>Backward derived rules</span>
     </div>
     <div>
-      <b>11</b>
-      <span>No Display</span>
+      <b>{{ bc_diagnoses|length }}</b>
+      <span>Backward diagnoses (C1–C22)</span>
     </div>
     <div>
-      <b>12</b>
-      <span>Overheating</span>
-    </div>
-  </div>
-
-  <div class="info-banner">
-    <div class="notice-icon">ⓘ</div>
-    <div>
-      <b>Implementation note</b>
-      <p>
-        Rule conditions, causes and actions are taken from section 4.4 of the project document. The question text is a readable conversion of each IF condition. Exact decision-tree branch order is not specified in that section.
-      </p>
+      <b>{{ records }}</b>
+      <span>Saved SQLite sessions</span>
     </div>
   </div>
 
@@ -44,7 +36,7 @@
       <span class="search-icon">⌕</span>
       <input
         type="text"
-        placeholder="Search rules by ID (e.g. R06), keyword, IF condition, cause, or action..."
+        placeholder="Search rules by ID (e.g. CT6, ND2, OH1, R7, C15), condition, cause, or action..."
         data-rule-search
       >
     </div>
@@ -52,16 +44,19 @@
     <div class="filter-bar" style="margin-bottom: 0;">
       <div class="filter-tabs">
         <button class="filter-tab active" type="button" data-rule-tab="all">
-          All ({{ configured }})
+          All Forward ({{ configured }})
         </button>
         {% for slug, t in topics.items() %}
           <button class="filter-tab" type="button" data-rule-tab="{{ slug }}">
             {{ t.icon }} {{ t.name }} ({{ t.count }})
           </button>
         {% endfor %}
+        <button class="filter-tab" type="button" data-rule-tab="backward-tree">
+          ✦ Backward Tree (R1–R23)
+        </button>
       </div>
 
-      <span class="eyebrow" data-rule-count>Showing {{ configured }} rule(s)</span>
+      <span class="eyebrow" data-rule-count>Showing {{ configured }} forward rule(s)</span>
     </div>
   </div>
 
@@ -69,7 +64,7 @@
     <section class="rule-section" data-rule-section="{{ slug }}">
       <div class="section-head">
         <div>
-          <div class="eyebrow">{{ t.icon }} {{ t.count }} RULES</div>
+          <div class="eyebrow">{{ t.icon }} FORWARD CHAINING · {{ t.count }} RULES</div>
           <h2>{{ t.name }}</h2>
         </div>
         <a class="textlink" href="{{ url_for('preview', slug=slug) }}">
@@ -80,15 +75,15 @@
       <div class="rule-table">
         {% for r in rules if r.topic == slug %}
           <div class="rule-row" data-rule-row>
-            <div class="rule-id">R{{ '%02d'|format(r.id) }}</div>
+            <div class="rule-id">{{ r.id }}</div>
             <div class="rule-content">
               <b>{{ r.cause or 'Troubleshooting condition' }}</b>
               <p>{{ r.question }}</p>
               <small>
-                IF <span data-format-logic>{{ r['if'] }}</span>
+                IF <span data-format-logic>{{ r.if_display }}</span>
               </small>
             </div>
-            <div class="rule-action">{{ r.action }}</div>
+            <div class="rule-action">{{ r.action or ('Reclassify -> ' ~ r.reclassify if r.reclassify else 'Problem resolved') }}</div>
             <a class="edit-link" href="{{ url_for('edit_rule', rid=r.id) }}">
               Edit
             </a>
@@ -97,4 +92,28 @@
       </div>
     </section>
   {% endfor %}
+
+  <section class="rule-section" data-rule-section="backward-tree">
+    <div class="section-head">
+      <div>
+        <div class="eyebrow">✦ BACKWARD CHAINING · KNOWLEDGE_BASE.CSV</div>
+        <h2>Decision Tree Nodes (R1–R23) &amp; Conclusions (C1–C22)</h2>
+      </div>
+    </div>
+
+    <div class="rule-table">
+      {% for q in bc_questions %}
+        <div class="rule-row" data-rule-row>
+          <div class="rule-id">{{ q.qid }}</div>
+          <div class="rule-content">
+            <b>{{ q.text }}</b>
+            <small>Yes → <strong>{{ q.yes_next }}</strong> ({{ q.yes_text }})</small>
+            <small>No → <strong>{{ q.no_next }}</strong> ({{ q.no_text }})</small>
+          </div>
+          <div class="rule-action">Branching Question Node</div>
+          <span class="pill-yes">CSV</span>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
 {% endblock %}

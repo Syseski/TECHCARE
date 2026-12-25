@@ -1,12 +1,42 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, abort
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 import os
+import secrets
+
+from flask import (
+    Flask,
+    abort,
+    flash,
+    make_response,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+
+import database as db
+from engines.backward_adapter import (
+    KB as BACKWARD_KB,
+    get_category_hypotheses,
+    step_backward_chaining,
+)
+from engines.forward_chaining import (
+    CATEGORY_BASE_FACT,
+    CATEGORY_SYMPTOMS,
+    get_rules as get_forward_rules,
+    rule_to_text,
+    run_forward_chaining,
+)
 
 app = Flask(__name__)
 app.config['TEMPLATES_AUTO_RELOAD'] = True
-app.secret_key = os.environ.get('TECHCARE_SECRET', 'change-this-demo-secret-key')
+app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
+app.secret_key = os.environ.get('TECHCARE_SECRET', 'techcare-isp543-dev-secret-key')
 ADMIN_PASSWORD = os.environ.get('TECHCARE_ADMIN_PASSWORD', 'techcare123')
+
+# Initialize SQLite database on startup
+db.init_db()
 
 TOPICS = {
     'cannot-turn-on': {
@@ -15,15 +45,13 @@ TOPICS = {
         'icon': '⚡',
         'tag': 'POWER ISSUE',
         'description': 'Computer fails to power on or shows no power response.',
-        'keywords': 'power dead battery charger adapter psu blinking indicator off boot'
     },
     'no-display': {
         'name': 'No Display',
-        'count': 11,
+        'count': 12,
         'icon': '▣',
         'tag': 'DISPLAY ISSUE',
         'description': 'Computer turns on, lights or fans run, but the screen stays blank.',
-        'keywords': 'screen blank monitor black graphics logo bios boot device cable'
     },
     'overheating': {
         'name': 'Overheating',
@@ -31,60 +59,44 @@ TOPICS = {
         'icon': '♨',
         'tag': 'THERMAL ISSUE',
         'description': 'Computer runs excessively hot, fan is loud, or shuts down unexpectedly.',
-        'keywords': 'hot heat fan loud dust vent thermal shutdown slow performance'
-    }
+    },
 }
 
-# Source: ISP543 HARDWARE TROUBLESHOOTING EXPERT SYSTEM, section 4.4 Knowledge Rules.
-# Question wording is a user-friendly conversion of each IF condition, not a new rule.
-RULES = [
-    {'id': 1, 'topic': 'cannot-turn-on', 'if': 'Cannot turn on AND indicator off AND connection loose', 'question': 'The computer cannot turn on, the power indicator is off, and the power connection is loose. Is this true?', 'cause': 'Loose or damaged power connection', 'action': 'Check power connections.'},
-    {'id': 2, 'topic': 'cannot-turn-on', 'if': 'Cannot turn on AND indicator off AND cable OR adapter damaged', 'question': 'The computer cannot turn on, the indicator is off, and the cable or adapter is damaged. Is this true?', 'cause': '', 'action': 'Inspect the cable and adapter.'},
-    {'id': 3, 'topic': 'cannot-turn-on', 'if': 'Cannot turn on AND indicator off AND connection fine', 'question': 'The computer cannot turn on, the indicator is off, but the power connection is fine. Is this true?', 'cause': 'Adapter not supplying power', 'action': 'Try another outlet, bypass the power strip, and test a known working adapter.'},
-    {'id': 4, 'topic': 'cannot-turn-on', 'if': 'Cannot turn on AND indicator off', 'question': 'The computer cannot turn on and the power indicator is off. Is this true?', 'cause': '', 'action': 'Disconnect all external devices.'},
-    {'id': 5, 'topic': 'cannot-turn-on', 'if': 'Cannot turn on AND indicator off AND R1-R4 failed', 'question': 'The computer cannot turn on, the indicator is off, and troubleshooting steps in Rules 1–4 have failed. Is this true?', 'cause': '', 'action': 'Perform a hard reset; contact technical support if needed.'},
-    {'id': 6, 'topic': 'cannot-turn-on', 'if': 'Cannot turn on AND indicator on AND screen blank', 'question': 'The power indicator is on but the screen is blank. Is this true?', 'cause': 'Problem should be reclassified as No Display', 'action': 'Continue troubleshooting under the No Display category.', 'reclassify': 'no-display'},
-    {'id': 7, 'topic': 'cannot-turn-on', 'if': 'Laptop has removable battery AND powers on without battery', 'question': 'Does the laptop have a removable battery and power on when the battery is removed?', 'cause': 'Battery-related problem', 'action': 'Contact support.'},
-    {'id': 8, 'topic': 'cannot-turn-on', 'if': 'Cannot turn on AND indicator blinking', 'question': 'The computer cannot turn on and the power indicator is blinking. Is this true?', 'cause': 'Hardware component malfunction', 'action': 'Disconnect external devices, perform a hard reset, run diagnostics, and contact technical support.'},
-    {'id': 9, 'topic': 'cannot-turn-on', 'if': 'Desktop AND PSU test (BIST) LED stays off', 'question': 'Is this a desktop, and does the PSU BIST test LED stay off?', 'cause': 'Faulty power supply', 'action': 'Contact support.'},
-    {'id': 10, 'topic': 'cannot-turn-on', 'if': 'Desktop AND PSU test LED turns on', 'question': 'Is this a desktop, and does the PSU test LED turn on?', 'cause': 'PSU working', 'action': 'Perform an RTC reset.'},
-    {'id': 11, 'topic': 'cannot-turn-on', 'if': 'Cannot turn on AND battery not charged for a long time', 'question': 'Has the battery not been charged for a long time?', 'cause': '', 'action': 'Connect power and charge overnight.'},
-    {'id': 12, 'topic': 'cannot-turn-on', 'if': 'Diagnostic result = failed', 'question': 'Did the hardware diagnostic result show Failed?', 'cause': 'Hardware malfunction', 'action': 'Contact technical support.'},
-    {'id': 13, 'topic': 'cannot-turn-on', 'if': 'Diagnostic result = passed AND still cannot turn on', 'question': 'Did diagnostics pass, but the computer still cannot turn on?', 'cause': 'Battery or power-related problem', 'action': 'Repeat troubleshooting with a known good adapter.'},
-    {'id': 14, 'topic': 'cannot-turn-on', 'if': 'Any action leads to successful boot', 'question': 'Did any troubleshooting action lead to a successful boot?', 'cause': 'Problem resolved if boot is successful', 'action': 'No further troubleshooting is required if the computer boots successfully.'},
-    {'id': 15, 'topic': 'no-display', 'if': 'No display AND computer boots (lights, fans)', 'question': 'Is the screen blank while the computer appears to boot (lights or fans are on)?', 'cause': '', 'action': 'Connect an external monitor.'},
-    {'id': 16, 'topic': 'no-display', 'if': 'External monitor works', 'question': 'Does the external monitor display an image?', 'cause': 'Faulty laptop display or driver', 'action': 'Update the display driver.'},
-    {'id': 17, 'topic': 'no-display', 'if': 'External monitor also blank', 'question': 'Is the external monitor also blank?', 'cause': 'Graphics or system board problem', 'action': 'Perform a hard reset.'},
-    {'id': 18, 'topic': 'no-display', 'if': 'Desktop OR external monitor', 'question': 'Are you troubleshooting a desktop or using an external monitor?', 'cause': '', 'action': 'Check the cable at both ends, swap the cable, and select the correct input source.'},
-    {'id': 19, 'topic': 'no-display', 'if': 'No display AND monitor works on another computer', 'question': 'Does the monitor work when connected to another computer?', 'cause': 'Computer graphics side', 'action': 'The problem is likely on the computer graphics side.', 'else_action': 'Run the monitor self-test.'},
-    {'id': 20, 'topic': 'no-display', 'if': 'No display', 'question': 'Is there still no display?', 'cause': '', 'action': 'Perform a hard reset.'},
-    {'id': 21, 'topic': 'no-display', 'if': 'Blank screen AND cannot reach OS', 'question': 'Is the screen blank and are you unable to reach the operating system?', 'cause': '', 'action': 'Run hardware diagnostics.'},
-    {'id': 22, 'topic': 'no-display', 'if': 'Stuck at manufacturer logo OR boot device not found', 'question': 'Is the computer stuck at the manufacturer logo or showing “Boot device not found”?', 'cause': 'Boot device not found or OS corruption', 'action': 'Restart and check the BIOS boot order.'},
-    {'id': 23, 'topic': 'no-display', 'if': 'Diagnostic = failed', 'question': 'Did the hardware diagnostic show Failed?', 'cause': '', 'action': 'Contact support.'},
-    {'id': 24, 'topic': 'no-display', 'if': 'Hard reset, external monitor and EC/RTC reset tried AND still blank', 'question': 'Have you tried a hard reset, external monitor, and EC/RTC reset, but the screen is still blank?', 'cause': '', 'action': 'Contact support.'},
-    {'id': 25, 'topic': 'no-display', 'if': 'Boots successfully AND normal display AND normal operating temperature', 'question': 'Does the computer boot successfully, show a normal display, and operate at a normal temperature?', 'cause': 'Problem resolved', 'action': 'The problem is resolved.'},
-    {'id': 26, 'topic': 'overheating', 'if': 'Overheating AND airflow = blocked vents', 'question': 'Is the computer overheating because the air vents are blocked?', 'cause': '', 'action': 'Clear the obstruction and clean the vents.'},
-    {'id': 27, 'topic': 'overheating', 'if': 'Overheating AND airflow = dust accumulation', 'question': 'Is the computer overheating and is there dust accumulation in the vents?', 'cause': '', 'action': 'Turn off and unplug the computer, then clean the vents with a can of compressed air.'},
-    {'id': 28, 'topic': 'overheating', 'if': 'Overheating AND fan = not spinning', 'question': 'Is the computer overheating and is the cooling fan not spinning?', 'cause': 'Faulty cooling fan', 'action': 'Run a fan diagnostic.'},
-    {'id': 29, 'topic': 'overheating', 'if': 'Fan diagnostic = failed', 'question': 'Did the fan diagnostic fail?', 'cause': '', 'action': 'Contact technical support.'},
-    {'id': 30, 'topic': 'overheating', 'if': 'Fan = unusually loud', 'question': 'Is the cooling fan unusually loud?', 'cause': '', 'action': 'Check the vents and dust.'},
-    {'id': 31, 'topic': 'overheating', 'if': 'Overheating during light use AND vents clean AND fan diagnostic passed', 'question': 'Does the computer overheat during light use even though the vents are clean and the fan diagnostic passed?', 'cause': 'Faulty heat sink or thermal material', 'action': 'Contact support.'},
-    {'id': 32, 'topic': 'overheating', 'if': 'Overheating with shutdown or performance issues', 'question': 'Does overheating occur together with unexpected shutdowns or performance issues?', 'cause': '', 'action': 'Update BIOS and drivers, set the fan mode, and run a fan diagnostic.'},
-    {'id': 33, 'topic': 'overheating', 'if': 'Laptop on soft surface OR room above 35 Celsius', 'question': 'Is the laptop on a soft surface or is the room temperature above 35°C?', 'cause': '', 'action': 'Move the laptop to a hard, flat surface or a cooler room.'},
-    {'id': 34, 'topic': 'overheating', 'if': 'Unexpected shutdown AND computer not hot', 'question': 'Does the computer shut down unexpectedly without feeling hot?', 'cause': 'Possible battery or power problem', 'action': 'Check the adapter and run diagnostics.'},
-    {'id': 35, 'topic': 'overheating', 'if': 'Unexpected shutdown AND overheating symptoms', 'question': 'Does the computer shut down unexpectedly with signs of overheating?', 'cause': 'Problem should be reclassified as Overheating', 'action': 'Continue troubleshooting under the Overheating category.', 'reclassify': 'overheating'},
-    {'id': 36, 'topic': 'overheating', 'if': 'Overheating AND vents cleaned AND temperature normal', 'question': 'After cleaning the vents, has the temperature returned to normal?', 'cause': 'Problem resolved', 'action': 'The problem is resolved.'},
-    {'id': 37, 'topic': 'overheating', 'if': 'Overheating persists after cleaning and diagnostics', 'question': 'Does overheating continue after cleaning and diagnostics?', 'cause': '', 'action': 'Contact technical support.'},
-]
 
-RECORDS = []
-FEEDBACKS = []
+def get_current_user():
+    uid = session.get('user_id')
+    if not uid:
+        return None
+    return db.get_user_by_id(uid)
+
+
+def get_guest_token():
+    token = request.cookies.get('techcare_guest') or session.get('guest_token')
+    if not token:
+        token = secrets.token_hex(16)
+        session['guest_token'] = token
+    return token
+
+
+@app.after_request
+def attach_guest_cookie(response):
+    token = request.cookies.get('techcare_guest') or session.get('guest_token')
+    if token and not request.cookies.get('techcare_guest'):
+        response.set_cookie(
+            'techcare_guest',
+            token,
+            max_age=60 * 60 * 24 * 90,
+            httponly=True,
+            samesite='Lax',
+        )
+    return response
 
 
 def expert_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
-        if not session.get('expert'):
+        user = get_current_user()
+        if not (session.get('expert') or (user and user['role'] == 'expert')):
             return redirect(url_for('expert_login'))
         return fn(*args, **kwargs)
     return wrapper
@@ -92,24 +104,40 @@ def expert_required(fn):
 
 @app.context_processor
 def globals_for_templates():
+    user = get_current_user()
+    is_expert = bool(session.get('expert') or (user and user['role'] == 'expert'))
+    guest_token = request.cookies.get('techcare_guest') or session.get('guest_token')
+
     in_progress = {}
     for slug in TOPICS:
-        ans = session.get('answers_' + slug, {})
-        if ans:
-            in_progress[slug] = len(ans)
+        bc_ans = session.get('bc_answers_' + slug, {})
+        if bc_ans:
+            in_progress[slug] = len(bc_ans)
+
+    if is_expert:
+        visible_sessions = db.list_sessions(include_all=True)
+    elif user:
+        visible_sessions = db.list_sessions(user_id=user['id'])
+    elif guest_token:
+        visible_sessions = db.list_sessions(guest_token=guest_token)
+    else:
+        visible_sessions = []
+
     return {
         'topics': TOPICS,
         'year': datetime.now().year,
         'in_progress': in_progress,
-        'is_expert': bool(session.get('expert')),
-        'history_count': len(RECORDS),
-        'feedback_count': len(FEEDBACKS),
+        'current_user': user,
+        'is_expert': is_expert,
+        'history_count': len(visible_sessions),
+        'feedback_count': len(db.list_feedbacks()),
+        'total_sessions_all': db.count_all_sessions(),
     }
 
 
 @app.route('/')
 def home():
-    return render_template('home.html', title='Home', records=len(RECORDS))
+    return render_template('home.html', title='Home', records=db.count_all_sessions())
 
 
 @app.route('/diagnostics')
@@ -117,83 +145,173 @@ def diagnostics():
     return render_template('topics.html', title='Choose a diagnostic topic')
 
 
+# --------------------------------------------------------------------------- #
+# USER AUTHENTICATION (Optional Login & Register)                             #
+# --------------------------------------------------------------------------- #
+@app.route('/login', methods=['GET', 'POST'])
+def user_login():
+    if get_current_user():
+        return redirect(url_for('history'))
+
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        user = db.authenticate_user(username, password)
+        if user:
+            session.permanent = True
+            session['user_id'] = user['id']
+            if user['role'] == 'expert':
+                session['expert'] = True
+            flash(f"Welcome back, {user['username']}!", 'success')
+            return redirect(url_for('expert_dashboard' if user['role'] == 'expert' else 'history'))
+        flash('Invalid username or password. Please try again.', 'error')
+
+    return render_template('user_login.html', title='Sign in')
+
+
+@app.route('/register', methods=['GET', 'POST'])
+def user_register():
+    if get_current_user():
+        return redirect(url_for('history'))
+
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        confirm = request.form.get('confirm_password', '')
+
+        if len(username) < 3:
+            flash('Username must be at least 3 characters.', 'error')
+            return redirect(url_for('user_register'))
+        if len(password) < 6:
+            flash('Password must be at least 6 characters.', 'error')
+            return redirect(url_for('user_register'))
+        if password != confirm:
+            flash('Passwords do not match.', 'error')
+            return redirect(url_for('user_register'))
+
+        user = db.create_user(username, password, role='user')
+        if not user:
+            flash('That username is already taken. Please choose another.', 'error')
+            return redirect(url_for('user_register'))
+
+        session.permanent = True
+        session['user_id'] = user['id']
+        flash(f"Account created! Welcome to TECHCARE, {user['username']}.", 'success')
+        return redirect(url_for('diagnostics'))
+
+    return render_template('user_register.html', title='Create account')
+
+
+@app.route('/logout')
+def user_logout():
+    session.pop('user_id', None)
+    session.pop('expert', None)
+    flash('You have been signed out.', 'success')
+    return redirect(url_for('home'))
+
+
+# --------------------------------------------------------------------------- #
+# MODE 1: BACKWARD CHAINING (Goal-Driven + WHY / HOW Explanation Facility)    #
+# --------------------------------------------------------------------------- #
 @app.route('/diagnose/<slug>', methods=['GET', 'POST'])
 def diagnose(slug):
     if slug not in TOPICS:
         abort(404)
 
-    key = 'answers_' + slug
-    answers = session.get(key, {})
-    rules = [r for r in RULES if r['topic'] == slug]
+    ans_key = 'bc_answers_' + slug
+    order_key = 'bc_order_' + slug
+    hyp_key = 'bc_hyp_' + slug
 
-    if request.method == 'POST':
-        rid = request.form.get('rule_id')
-        ans = request.form.get('answer')
-        if ans not in ('Yes', 'No') or not any(str(r['id']) == rid for r in rules):
-            abort(400)
-        answers[rid] = ans
-        session[key] = answers
+    # Allow setting or clearing a suspected hypothesis via query param
+    if 'hypothesis' in request.args:
+        hyp = request.args.get('hypothesis', '').strip().upper()
+        if hyp and hyp in BACKWARD_KB.diagnoses:
+            session[hyp_key] = hyp
+        else:
+            session.pop(hyp_key, None)
+        session.pop(ans_key, None)
+        session.pop(order_key, None)
         session.modified = True
         return redirect(url_for('diagnose', slug=slug))
 
-    current = next((r for r in rules if str(r['id']) not in answers), None)
-    if current is None:
-        matched = [r for r in rules if answers.get(str(r['id'])) == 'Yes']
-        else_branches = [
-            {'rule_id': r['id'], 'action': r['else_action']}
-            for r in rules
-            if answers.get(str(r['id'])) == 'No' and r.get('else_action')
-        ]
-        qa_log = [
-            {
-                'rule_id': r['id'],
-                'question': r['question'],
-                'if': r['if'],
-                'answer': answers.get(str(r['id']), 'No'),
-            }
-            for r in rules
-        ]
-        record = {
-            'id': len(RECORDS) + 1,
-            'topic': slug,
-            'created': datetime.now().strftime('%d %b %Y, %I:%M %p'),
-            'answers': answers.copy(),
-            'matched': matched,
-            'else_branches': else_branches,
-            'qa_log': qa_log,
-            'feedback_rating': None,
-        }
-        RECORDS.append(record)
-        session.pop(key, None)
-        return redirect(url_for('result', record_id=record['id']))
+    answers = session.get(ans_key, {})
+    order = session.get(order_key, [])
+    hypothesis = session.get(hyp_key)
 
-    answered_list = [
-        {
-            'step': idx + 1,
-            'rule_id': r['id'],
-            'question': r['question'],
-            'answer': answers[str(r['id'])],
+    if request.method == 'POST':
+        qid = request.form.get('qid', '').strip()
+        ans = request.form.get('answer', '').strip().lower()
+        if qid not in BACKWARD_KB.questions or ans not in ('yes', 'no'):
+            abort(400)
+        answers[qid] = ans
+        if qid not in order:
+            order.append(qid)
+        session[ans_key] = answers
+        session[order_key] = order
+        session.modified = True
+        return redirect(url_for('diagnose', slug=slug))
+
+    step_data = step_backward_chaining(slug, answers, hypothesis=hypothesis)
+
+    if step_data['done']:
+        user = get_current_user()
+        guest_token = None if user else get_guest_token()
+        structured = step_data['structured']
+        is_confirmed = step_data['status'] == 'confirmed'
+
+        payload = {
+            'engine': 'backward',
+            'status': step_data['status'],
+            'diagnosis_id': structured.get('diagnosis_id', ''),
+            'diagnosis': structured.get('diagnosis', 'No diagnosis reached'),
+            'solution': structured.get('solution', ''),
+            'rule_id': structured.get('rule_id', ''),
+            'supporting_conditions': structured.get('supporting_conditions', []),
+            'sources': structured.get('sources', []),
+            'how_text': step_data['how_text'],
+            'ruled_out_items': step_data['ruled_out_items'],
+            'rejected_hypothesis': step_data.get('rejected_hypothesis'),
         }
-        for idx, r in enumerate(rules)
-        if str(r['id']) in answers
-    ]
-    yes_count = sum(1 for item in answered_list if item['answer'] == 'Yes')
-    no_count = sum(1 for item in answered_list if item['answer'] == 'No')
-    progress = round(len(answers) / len(rules) * 100)
+
+        record_id = db.save_diagnostic_session(
+            user_id=user['id'] if user else None,
+            guest_token=guest_token,
+            topic_slug=slug,
+            engine_mode='backward',
+            answered_count=len(step_data['qa_log']),
+            matched_rule=structured.get('rule_id', ''),
+            final_code=structured.get('diagnosis_id', ''),
+            possible_cause=structured.get('diagnosis', 'No diagnosis reached'),
+            troubleshooting_action=structured.get('solution', ''),
+            final_recommendation='Confirmed' if is_confirmed else 'Unresolved',
+            result_payload=payload,
+            answers_log=step_data['qa_log'],
+        )
+
+        session.pop(ans_key, None)
+        session.pop(order_key, None)
+        session.pop(hyp_key, None)
+        return redirect(url_for('result', record_id=record_id))
+
+    answered = step_data['user_answered']
+    # Estimate smooth progress (typical backward branch takes 3-6 questions)
+    est_total = max(len(answered) + 2, 5)
+    progress = min(92, round((len(answered) / est_total) * 100))
 
     return render_template(
         'diagnostic.html',
-        title='Diagnostic assistant',
+        title='Guided diagnosis (Backward Chaining)',
         slug=slug,
         topic=TOPICS[slug],
-        question=current,
-        step=len(answers) + 1,
-        total=len(rules),
+        question=step_data['question'],
+        why=step_data['why'],
+        step=len(answered) + 1,
         progress=progress,
-        answered_list=answered_list,
-        yes_count=yes_count,
-        no_count=no_count,
-        can_go_back=len(answered_list) > 0,
+        answered_list=answered,
+        can_go_back=len(order) > 0,
+        hypotheses=get_category_hypotheses(slug),
+        active_hypothesis=hypothesis,
+        rejected_hypothesis=step_data.get('rejected_hypothesis'),
     )
 
 
@@ -201,13 +319,15 @@ def diagnose(slug):
 def diagnose_back(slug):
     if slug not in TOPICS:
         abort(404)
-    key = 'answers_' + slug
-    answers = session.get(key, {})
-    rules = [r for r in RULES if r['topic'] == slug]
-    answered_ids = [str(r['id']) for r in rules if str(r['id']) in answers]
-    if answered_ids:
-        answers.pop(answered_ids[-1], None)
-        session[key] = answers
+    ans_key = 'bc_answers_' + slug
+    order_key = 'bc_order_' + slug
+    answers = session.get(ans_key, {})
+    order = session.get(order_key, [])
+    if order:
+        last_qid = order.pop()
+        answers.pop(last_qid, None)
+        session[ans_key] = answers
+        session[order_key] = order
         session.modified = True
     return redirect(url_for('diagnose', slug=slug))
 
@@ -216,13 +336,90 @@ def diagnose_back(slug):
 def new_session(slug):
     if slug not in TOPICS:
         abort(404)
-    session.pop('answers_' + slug, None)
+    session.pop('bc_answers_' + slug, None)
+    session.pop('bc_order_' + slug, None)
+    session.pop('bc_hyp_' + slug, None)
     return redirect(url_for('diagnose', slug=slug))
 
 
+# --------------------------------------------------------------------------- #
+# MODE 2: FORWARD CHAINING (Data-Driven Symptom Engine, CT/ND/OH Rules)       #
+# --------------------------------------------------------------------------- #
+@app.route('/diagnose/<slug>/forward', methods=['GET', 'POST'])
+def diagnose_forward(slug):
+    if slug not in TOPICS:
+        abort(404)
+
+    symptoms = CATEGORY_SYMPTOMS.get(slug, [])
+
+    if request.method == 'POST':
+        selected = set(request.form.getlist('symptoms'))
+        answers = {CATEGORY_BASE_FACT[slug]: True}
+        answers_log = []
+
+        for key, label in symptoms:
+            is_checked = key in selected
+            answers[key] = is_checked
+            answers_log.append({
+                'rule_code': key,
+                'question_text': label,
+                'answer': 'yes' if is_checked else 'no',
+                'answer_label': 'Observed (Yes)' if is_checked else 'Not observed (No)',
+                'next_rule_code': '',
+            })
+
+        overrides = db.get_rule_overrides()
+        fc_res = run_forward_chaining(answers, overrides=overrides)
+
+        user = get_current_user()
+        guest_token = None if user else get_guest_token()
+
+        fired = fc_res['fired_rules']
+        matched_ids = ', '.join(r['id'] for r in fired)
+        causes_text = '; '.join(fc_res['causes']) if fc_res['causes'] else 'Recommended troubleshooting actions'
+        actions_text = ' | '.join(fc_res['actions']) if fc_res['actions'] else ''
+
+        payload = {
+            'engine': 'forward',
+            'facts': fc_res['facts'],
+            'fired_rules': fired,
+            'causes': fc_res['causes'],
+            'actions': fc_res['actions'],
+            'reclassified': fc_res['reclassified'],
+            'resolved': fc_res['resolved'],
+        }
+
+        record_id = db.save_diagnostic_session(
+            user_id=user['id'] if user else None,
+            guest_token=guest_token,
+            topic_slug=slug,
+            engine_mode='forward',
+            answered_count=len(selected),
+            matched_rule=matched_ids[:100],
+            final_code=fired[0]['id'] if fired else '',
+            possible_cause=causes_text[:250],
+            troubleshooting_action=actions_text,
+            final_recommendation='Resolved' if fc_res['resolved'] else f'{len(fired)} rule(s) fired',
+            result_payload=payload,
+            answers_log=answers_log,
+        )
+        return redirect(url_for('result', record_id=record_id))
+
+    return render_template(
+        'diagnostic_forward.html',
+        title='Symptom scan (Forward Chaining)',
+        slug=slug,
+        topic=TOPICS[slug],
+        symptoms=symptoms,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# RESULTS, HISTORY & SESSION-LINKED FEEDBACK                                  #
+# --------------------------------------------------------------------------- #
 @app.route('/result/<int:record_id>')
 def result(record_id):
-    row = next((x for x in RECORDS if x['id'] == record_id), None)
+    row = db.get_session_record(record_id)
     if not row:
         abort(404)
     return render_template(
@@ -236,20 +433,35 @@ def result(record_id):
 
 @app.route('/history')
 def history():
-    rows = list(reversed(RECORDS))
-    total_matched = sum(len(r['matched']) for r in rows)
+    user = get_current_user()
+    is_expert = bool(session.get('expert') or (user and user['role'] == 'expert'))
+    guest_token = request.cookies.get('techcare_guest') or session.get('guest_token')
+
+    if is_expert:
+        rows = db.list_sessions(include_all=True)
+    elif user:
+        rows = db.list_sessions(user_id=user['id'])
+    elif guest_token:
+        rows = db.list_sessions(guest_token=guest_token)
+    else:
+        rows = []
+
+    backward_count = sum(1 for r in rows if r['engine_mode'] == 'backward')
+    forward_count = sum(1 for r in rows if r['engine_mode'] == 'forward')
+
     return render_template(
         'history.html',
         title='Consultation history',
         rows=rows,
-        total_matched=total_matched,
+        backward_count=backward_count,
+        forward_count=forward_count,
         feedback_submitted=request.args.get('feedback_submitted') == '1',
     )
 
 
 @app.route('/feedback/submit/<int:record_id>', methods=['POST'])
 def submit_feedback(record_id):
-    row = next((x for x in RECORDS if x['id'] == record_id), None)
+    row = db.get_session_record(record_id)
     if not row:
         abort(404)
 
@@ -264,7 +476,9 @@ def submit_feedback(record_id):
         flash('Feedback has already been submitted for this session.', 'error')
         return redirect(target_url)
 
-    name = request.form.get('name', '').strip() or 'Anonymous'
+    user = get_current_user()
+    default_name = user['username'] if user else 'Anonymous'
+    name = request.form.get('name', '').strip() or default_name
     helpful = request.form.get('helpful', 'Yes').strip()
     comment = request.form.get('comment', '').strip()
     try:
@@ -276,18 +490,19 @@ def submit_feedback(record_id):
         flash('Please provide a star rating and comment.', 'error')
         return redirect(target_url)
 
-    FEEDBACKS.append({
-        'id': len(FEEDBACKS) + 1,
-        'record_id': record_id,
-        'topic': row['topic'],
-        'category': TOPICS[row['topic']]['name'],
-        'name': name[:60],
-        'rating': rating,
-        'helpful': helpful if helpful in ('Yes', 'Partially', 'No') else 'Yes',
-        'comment': comment[:500],
-        'created': datetime.now().strftime('%d %b %Y, %I:%M %p'),
-    })
-    row['feedback_rating'] = rating
+    saved = db.save_feedback(
+        session_id=record_id,
+        user_id=user['id'] if user else None,
+        topic_slug=row['topic'],
+        category_name=TOPICS[row['topic']]['name'],
+        name=name[:60],
+        rating=rating,
+        helpful=helpful if helpful in ('Yes', 'Partially', 'No') else 'Yes',
+        comment=comment[:500],
+    )
+    if not saved:
+        flash('Feedback has already been submitted for this session.', 'error')
+        return redirect(target_url)
 
     if source == 'result':
         return redirect(url_for('result', record_id=record_id, feedback_submitted=1))
@@ -296,7 +511,7 @@ def submit_feedback(record_id):
 
 @app.route('/feedback')
 def feedback():
-    items = list(reversed(FEEDBACKS))
+    items = db.list_feedbacks()
     total = len(items)
     avg_rating = round(sum(f['rating'] for f in items) / total, 1) if total else 0
     helpful_count = sum(1 for f in items if f['helpful'] == 'Yes')
@@ -319,50 +534,82 @@ def feedback():
     )
 
 
+# --------------------------------------------------------------------------- #
+# EXPERT WORKSPACE                                                            #
+# --------------------------------------------------------------------------- #
 @app.route('/expert/login', methods=['GET', 'POST'])
 def expert_login():
-    if session.get('expert'):
+    user = get_current_user()
+    if session.get('expert') or (user and user['role'] == 'expert'):
         return redirect(url_for('expert_dashboard'))
+
     if request.method == 'POST':
-        if request.form.get('password') == ADMIN_PASSWORD:
+        password = request.form.get('password', '')
+        expert_user = db.authenticate_user('expert', password)
+        if expert_user or password == ADMIN_PASSWORD:
+            session.permanent = True
             session['expert'] = True
-            flash('Selamat datang ke Expert Workspace.', 'success')
+            if expert_user:
+                session['user_id'] = expert_user['id']
+            flash('Welcome to Expert Workspace.', 'success')
             return redirect(url_for('expert_dashboard'))
-        flash('Password tidak tepat. Sila cuba lagi.', 'error')
+        flash('Incorrect password. Please try again.', 'error')
+
     return render_template('expert_login.html', title='Expert login')
 
 
 @app.route('/expert/logout')
 def expert_logout():
     session.pop('expert', None)
-    flash('Anda telah log keluar daripada Expert Workspace.', 'success')
+    user = get_current_user()
+    if user and user['role'] == 'expert':
+        session.pop('user_id', None)
+    flash('Signed out from Expert Workspace.', 'success')
     return redirect(url_for('home'))
 
 
 @app.route('/expert')
 @expert_required
 def expert_dashboard():
+    overrides = db.get_rule_overrides()
+    fc_rules = get_forward_rules(overrides)
+    for r in fc_rules:
+        r['if_display'] = rule_to_text(r).split(' THEN ')[0].replace('IF ', '', 1)
+
+    bc_questions = list(BACKWARD_KB.questions.values())
+    bc_diagnoses = list(BACKWARD_KB.diagnoses.values())
+
     return render_template(
         'expert_dashboard.html',
         title='Expert workspace',
-        rules=RULES,
-        configured=len(RULES),
-        records=len(RECORDS),
+        rules=fc_rules,
+        configured=len(fc_rules),
+        records=db.count_all_sessions(),
+        bc_questions=bc_questions,
+        bc_diagnoses=bc_diagnoses,
+        bc_rule_count=len(BACKWARD_KB.rules),
     )
 
 
-@app.route('/expert/rules/<int:rid>', methods=['GET', 'POST'])
+@app.route('/expert/rules/<rid>', methods=['GET', 'POST'])
 @expert_required
 def edit_rule(rid):
-    rule = next((r for r in RULES if r['id'] == rid), None)
+    overrides = db.get_rule_overrides()
+    fc_rules = get_forward_rules(overrides)
+    rule = next((r for r in fc_rules if r['id'].upper() == rid.upper()), None)
     if not rule:
         abort(404)
+
+    rule['if_display'] = rule_to_text(rule).split(' THEN ')[0].replace('IF ', '', 1)
+
     if request.method == 'POST':
-        rule['question'] = request.form.get('question', rule['question']).strip()
-        rule['cause'] = request.form.get('cause', '').strip()
-        rule['action'] = request.form.get('action', '').strip()
-        flash(f'Rule R{rid:02d} dikemas kini dalam sesi demo.', 'success')
+        question = request.form.get('question', rule['question']).strip()
+        cause = request.form.get('cause', '').strip()
+        action = request.form.get('action', '').strip()
+        db.save_rule_override(rule['id'], question, cause, action)
+        flash(f"Rule {rule['id']} saved permanently to database.", 'success')
         return redirect(url_for('expert_dashboard'))
+
     return render_template(
         'rule_edit.html',
         title='Edit rule',
@@ -376,12 +623,16 @@ def edit_rule(rid):
 def preview(slug):
     if slug not in TOPICS:
         abort(404)
+    overrides = db.get_rule_overrides()
+    fc_rules = [r for r in get_forward_rules(overrides) if r['topic'] == slug]
+    for r in fc_rules:
+        r['if_display'] = rule_to_text(r).split(' THEN ')[0].replace('IF ', '', 1)
     return render_template(
         'preview.html',
         title='Knowledge preview',
         slug=slug,
         topic=TOPICS[slug],
-        rules=[r for r in RULES if r['topic'] == slug],
+        rules=fc_rules,
     )
 
 

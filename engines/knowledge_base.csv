@@ -1,0 +1,46 @@
+Rule_ID,Question,Option_Yes_Text,Next_If_Yes,Option_No_Text,Next_If_No,Diagnosis_Cause,Solution
+R1,What problem is the computer facing?,Cannot turn on,R2,No display or Overheating,R8,,
+R2,Is there any activity when you press the power button?,"Yes, there is activity",R3,"No, completely dead",R4,,
+R3,Does the screen remain completely blank/black?,"Yes, screen is blank",R12,"No, it boots into Windows",C1,,
+R4,Is the power adapter or cable securely connected to both ends?,"Yes, securely connected",R5,"No, it is loose",C2,,
+R5,Are the Caps Lock/Num Lock LEDs blinking or is the speaker beeping?,"Yes, blinking or beeping",C3,"No, no lights or sounds",R6,,
+R6,Is this a desktop PC?,"Yes, it is a desktop",R7,"No, it is a laptop",R14,,
+R7,Did the PSU BIST test LED turn on when tested?,"Yes, LED turned on",R16,"No, LED stayed off",C4,,
+R8,What is the second problem?,No display,R9,Overheating,R17,,
+R9,Do the power indicator lights and cooling fan turn on?,"Yes, lights and fan are on",R10,"No, they do not turn on",C5,,
+R10,Did this happen after a recent hardware change?,"Yes, it happened after a change",C6,"No, it happened randomly",R11,,
+R11,Does connecting an external monitor display an image?,"Yes, external monitor works",C7,"No, external monitor is also blank",C8,,
+R12,"Did you recently perform a BIOS update, battery disconnect, or memory replacement?","Yes, recently did that",C6,"No, none of those occurred",R13,,
+R13,Does the computer stay on a black screen or fail to enter Windows?,"Yes, stuck on black screen",C9,"No, it works fine now",C1,,
+R14,Does the computer power on when the removable battery is removed?,"Yes, powers on without battery",C10,"No, still does not power on",R15,,
+R15,Is the battery deeply discharged or not charging?,"Yes, not charging",C11,"No, it is charging fine",C12,,
+R16,Have you tried using the original manufacturer AC adapter?,"Yes, using original",C13,"No, using a third-party adapter",C14,,
+R17,Is the computer overheating during light use?,"Yes, overheats during light use",R18,"No, only during heavy tasks",R19,,
+R18,Are the air vents blocked by dust or placed on a soft surface?,"Yes, blocked or on soft surface",C15,"No, vents are clean and on a hard surface",R20,,
+R19,Is the cooling fan unusually loud or not spinning?,"Yes, fan is loud/not spinning",R21,"No, fan runs normally",R22,,
+R20,Does the computer unexpectedly shut down but not feel hot?,"Yes, shuts down but not hot",C16,"No, it is very hot",R23,,
+R21,Did the preboot fan diagnostic test (ePSA) fail?,"Yes, diagnostic failed",C17,"No, diagnostic passed",C18,,
+R22,Is the computer hot while idle and the fan runs at high speed?,"Yes, hot while idle",C19,"No, idle temps are fine",C20,,
+R23,Have you tried updating the BIOS and thermal drivers?,"Yes, already updated",C21,"No, have not updated",C22,,
+C1,,,,,,System operating normally,"No troubleshooting needed. If issues persist, monitor system behavior."
+C2,,,,,,Loose adapter/power-cord connection,"Check adapter jack at plug, outlet, and device ends. Try another outlet. Reconnect power cable."
+C3,,,,,,Hardware error (POST beep/blink code),Record the blink/beep pattern. Check the manufacturer manual for the specific error code. Contact support if needed.
+C4,,,,,,Faulty Power Supply (PSU),The PSU BIST LED stayed off. The power supply is faulty. Contact technical support.
+C5,,,,,,Motherboard or power delivery failure,"Disconnect all peripherals. Hold power button for 15-20 seconds to hard reset. If no response, send for repair."
+C6,,,,,,Memory training in progress,Wait 5-10 minutes for the system to complete memory training. Do not force shutdown or unplug.
+C7,,,,,,Faulty laptop LCD or display driver,Connect external monitor permanently. Update graphics and chipset drivers. Update BIOS.
+C8,,,,,,Graphics card or system board issue,"Check cable at both ends. Swap video cable. Test monitor on another PC. If it fails, contact technical support."
+C9,,,,,,Unsuccessful BIOS update,"Follow manufacturer instructions for BIOS recovery. If it fails, contact support."
+C10,,,,,,Battery-related problem,The laptop powers on without the battery. The battery is faulty. Contact support for replacement.
+C11,,,,,,Battery not charging / deeply discharged,Leave the device connected to power overnight. Check if USB-C port supports charging.
+C12,,,,,,Damaged power cable or internal short,Inspect adapter/cable for physical damage. Stop using damaged equipment. Contact technical support.
+C13,,,,,,Overheating due to environmental factors or blocked vents,Ensure adequate ventilation. Keep the computer in a cool environment. Clean fan vents.
+C14,,,,,,Damaged third-party adapter,Stop using the third-party adapter. Switch to an original manufacturer adapter.
+C15,,,,,,Blocked airflow / Dust buildup,Turn off and unplug. Clean vents with compressed air. Move to a hard flat surface.
+C16,,,,,,Power/Battery issue (Random Shutdown),Random shutdown without heat indicates a power issue. Check adapter and run hardware diagnostics.
+C17,,,,,,Failing cooling fan,The fan diagnostic failed. The fan is worn out or damaged. Contact support for replacement.
+C18,,,,,,Failing heat sink or thermal material,"Fan passed, but overheating persists. Reapply thermal paste or replace the heat sink. Contact support."
+C19,,,,,,High CPU load or thermal profile issue,Check Task Manager for high CPU usage. Update drivers/BIOS. Set fan to performance mode.
+C20,,,,,,Fan activation threshold normal,Temperature is below the fan activation threshold. No action needed unless performance drops.
+C21,,,,,,BIOS/Software conflict,"If updates didn't work, the thermal profile may conflict with BIOS settings. Contact technical support."
+C22,,,,,,Outdated system software,"Update BIOS, Windows packages, and drivers. Use manufacturer software (e.g., MyASUS) to set fan modes."

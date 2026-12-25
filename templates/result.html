@@ -1,27 +1,28 @@
 {% extends 'base.html' %}
 
 {% block content %}
-  {% set summary_lines = ['TECHCARE Diagnosis Summary', 'Category: ' ~ topic.name, 'Date: ' ~ row.created, ''] %}
-  {% if row.matched %}
-    {% for r in row.matched %}
-      {% set _ = summary_lines.append('Rule R' ~ '%02d'|format(r.id) ~ ': ' ~ (r.cause or 'Troubleshooting Action') ~ ' -> ' ~ r.action) %}
-    {% endfor %}
-  {% else %}
-    {% set _ = summary_lines.append('No rule conditions were confirmed in this session.') %}
-  {% endif %}
+  {% set payload = row.payload %}
+  {% set mode = row.engine_mode %}
 
   <div class="result-head">
     <div>
-      <div class="eyebrow">ASSESSMENT COMPLETE</div>
+      <div class="eyebrow">
+        ASSESSMENT COMPLETE ·
+        {% if mode == 'backward' %}
+          BACKWARD CHAINING
+        {% else %}
+          FORWARD CHAINING
+        {% endif %}
+      </div>
       <h1>Your diagnostic <em>summary</em></h1>
-      <p>{{ topic.icon }} {{ topic.name }} · Session #{{ row.id }} · {{ row.created }}</p>
+      <p>{{ topic.icon }} {{ topic.name }} · Session #{{ row.id }} · {{ row.created_at }}</p>
     </div>
 
     <div class="result-toolbar">
       <button
         class="btn secondary sm"
         type="button"
-        data-copy-summary="{{ summary_lines|join('\n') }}"
+        data-copy-summary="TECHCARE Diagnosis Summary (Session #{{ row.id }})&#10;Category: {{ topic.name }}&#10;Engine: {{ mode|title }} Chaining&#10;Cause: {{ row.possible_cause }}&#10;Action: {{ row.troubleshooting_action }}"
       >
         ⧉ Copy summary
       </button>
@@ -31,107 +32,223 @@
     </div>
   </div>
 
-  {% if row.matched %}
-    <div class="result-banner">
-      <div class="result-banner-main">
-        <div class="result-banner-icon">✓</div>
-        <div>
-          <b>{{ row.matched|length }} matching rule(s) identified</b>
-          <p>
-            Tick off each recommended troubleshooting action below as you test it on your computer.
-          </p>
+  {% if mode == 'backward' %}
+    {# ================= BACKWARD CHAINING RESULT ================= #}
+    {% if payload.status == 'confirmed' %}
+      <div class="result-banner">
+        <div class="result-banner-main">
+          <div class="result-banner-icon">✓</div>
+          <div>
+            <b>Diagnosis confirmed: [{{ payload.diagnosis_id }}] {{ payload.diagnosis }}</b>
+            <p>
+              Proven in {{ row.answered_count }} step(s) via rule <strong>{{ payload.rule_id }}</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="checklist-progress">
+          <span data-checklist-label>0 of 1 actions checked</span>
+          <div class="checklist-bar">
+            <i data-checklist-bar></i>
+          </div>
         </div>
       </div>
 
-      <div class="checklist-progress">
-        <span data-checklist-label>0 of {{ row.matched|length }} actions checked</span>
-        <div class="checklist-bar">
-          <i data-checklist-bar></i>
-        </div>
-      </div>
-    </div>
-
-    <div class="matched-list">
-      {% for r in row.matched %}
+      <div class="matched-list">
         <article class="matched">
           <div class="matched-top">
-            <span>RULE R{{ '%02d'|format(r.id) }}</span>
-            <span class="match-pill">✓ MATCHED</span>
+            <span>CONCLUSION {{ payload.diagnosis_id }} · {{ payload.rule_id }}</span>
+            <span class="match-pill">✓ PROVEN</span>
           </div>
 
-          <h3>{{ r.cause or 'Recommended troubleshooting action' }}</h3>
-          <p class="ifline">
-            IF <span data-format-logic>{{ r['if'] }}</span>
-          </p>
+          <h3>{{ payload.diagnosis }}</h3>
 
           <label class="action">
             <input type="checkbox" class="action-check" data-action-check>
             <div>
-              <b>Recommended action</b>
-              <p>{{ r.action }}</p>
+              <b>Recommended solution</b>
+              <p>{{ payload.solution }}</p>
             </div>
           </label>
-
-          {% if r.reclassify %}
-            <div class="reclass-box">
-              <span>Suggested category switch: {{ topics[r.reclassify].name }}</span>
-              <a
-                class="btn primary sm"
-                href="{{ url_for('new_session', slug=r.reclassify) }}"
-              >
-                Switch to {{ topics[r.reclassify].name }} →
-              </a>
-            </div>
-          {% endif %}
         </article>
-      {% endfor %}
-    </div>
+      </div>
+
+      {# HOW Explanation Facility #}
+      <section class="explain-card">
+        <div class="eyebrow">EXPLANATION FACILITY · HOW</div>
+        <h2>How TECHCARE reached this conclusion</h2>
+        <p class="hint">
+          Backward chaining verified every condition of <code>{{ payload.rule_id }}</code> against your answers:
+        </p>
+
+        <div class="proof-steps">
+          {% for cond in payload.supporting_conditions %}
+            <div class="proof-row">
+              <span class="why-badge">{{ cond.id }}</span>
+              <div>
+                <strong>{{ cond.question }}</strong>
+                <small>Answered: "{{ cond.answer }}" ({{ cond.asked_as }})</small>
+              </div>
+              <span class="pill-yes">TRUE</span>
+            </div>
+          {% endfor %}
+        </div>
+
+        {% if payload.sources %}
+          <div class="sources-block">
+            <h4>Supporting manufacturer references</h4>
+            <div class="source-pills">
+              {% for src in payload.sources %}
+                <span class="source-pill">
+                  <strong>{{ src.id }}</strong> {{ src.title }}
+                </span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      </section>
+
+      {% if payload.ruled_out_items %}
+        <details class="qa-accordion">
+          <summary>
+            Why were other causes ruled out? ({{ payload.ruled_out_items|length }} tested)
+          </summary>
+          <div class="qa-body">
+            {% for item in payload.ruled_out_items %}
+              <div class="qa-row">
+                <span>
+                  <strong>[{{ item.did }}] {{ item.cause }}</strong> — needed "{{ item.expected }}" for {{ item.qid }}, but you answered "{{ item.actual }}".
+                </span>
+                <span class="pill-no">Ruled out</span>
+              </div>
+            {% endfor %}
+          </div>
+        </details>
+      {% endif %}
+    {% else %}
+      <div class="empty">
+        <div class="topic-icon">ⓘ</div>
+        <h2>No diagnosis reached</h2>
+        <p>No rule in the backward-chaining knowledge base matched your combination of answers.</p>
+      </div>
+    {% endif %}
+
   {% else %}
-    <div class="empty">
-      <div class="topic-icon">ⓘ</div>
-      <h2>No rule conditions were confirmed</h2>
-      <p>
-        All answers in this session were No. No specific cause can be concluded from this category using the current knowledge rules. Try checking another symptom category or contacting technical support.
-      </p>
-      <a class="btn primary" href="{{ url_for('diagnostics') }}">
-        Try another category →
-      </a>
-    </div>
-  {% endif %}
+    {# ================= FORWARD CHAINING RESULT ================= #}
+    {% set fired = payload.fired_rules or [] %}
 
-  {% if row.else_branches %}
-    <section class="matched-list">
-      <div class="eyebrow">ALTERNATIVE BRANCHES</div>
-      <h2>Additional action from an ELSE condition</h2>
-      {% for branch in row.else_branches %}
-        <article class="matched">
-          <div class="matched-top">
-            <span>RULE R{{ '%02d'|format(branch.rule_id) }}</span>
-            <span class="match-pill else-pill">ELSE BRANCH</span>
+    {% if payload.reclassified %}
+      <div class="info-banner" style="margin-top: 0;">
+        <div class="notice-icon">⇄</div>
+        <div>
+          <b>Automatic Reclassification Chaining Triggered</b>
+          <p>
+            The Forward Chaining engine automatically inferred: <strong>{{ payload.reclassified|join(', ') }}</strong> and chained additional rules in the working memory.
+          </p>
+        </div>
+      </div>
+    {% endif %}
+
+    {% if fired %}
+      <div class="result-banner">
+        <div class="result-banner-main">
+          <div class="result-banner-icon">✓</div>
+          <div>
+            <b>
+              {{ fired|length }} rule(s) fired
+              {% if payload.resolved %}· Status: PROBLEM RESOLVED{% endif %}
+            </b>
+            <p>
+              Tick off each recommended troubleshooting action below as you try it.
+            </p>
           </div>
-          <label class="action">
-            <input type="checkbox" class="action-check" data-action-check>
-            <div>
-              <b>Recommended action</b>
-              <p>{{ branch.action }}</p>
+        </div>
+
+        <div class="checklist-progress">
+          <span data-checklist-label>0 of {{ fired|length }} actions checked</span>
+          <div class="checklist-bar">
+            <i data-checklist-bar></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="matched-list">
+        {% for r in fired %}
+          <article class="matched">
+            <div class="matched-top">
+              <span>RULE {{ r.id }}</span>
+              <span class="match-pill">
+                {% if r.resolved %}✓ RESOLVED{% else %}✓ FIRED{% endif %}
+              </span>
             </div>
-          </label>
-        </article>
-      {% endfor %}
-    </section>
+
+            <h3>{{ r.cause or 'Recommended troubleshooting action' }}</h3>
+            <p class="ifline">
+              IF <span data-format-logic>{{ r.if_text }}</span>
+            </p>
+
+            {% if r.action %}
+              <label class="action">
+                <input type="checkbox" class="action-check" data-action-check>
+                <div>
+                  <b>Recommended action</b>
+                  <p>{{ r.action }}</p>
+                </div>
+              </label>
+            {% endif %}
+
+            {% if r.reclassify_slug and topics.get(r.reclassify_slug) %}
+              <div class="reclass-box">
+                <span>Suggested category switch: {{ topics[r.reclassify_slug].name }}</span>
+                <a
+                  class="btn primary sm"
+                  href="{{ url_for('diagnose', slug=r.reclassify_slug) }}"
+                >
+                  Open {{ topics[r.reclassify_slug].name }} →
+                </a>
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <div class="topic-icon">ⓘ</div>
+        <h2>No Forward Chaining rules fired</h2>
+        <p>
+          Not enough matching symptoms were selected to trigger a rule. Try selecting more observed symptoms or use Guided Backward Chaining mode.
+        </p>
+        <a class="btn primary" href="{{ url_for('diagnose', slug=row.topic) }}">
+          Try Guided Backward Mode →
+        </a>
+      </div>
+    {% endif %}
+
+    {% if payload.facts %}
+      <details class="qa-accordion">
+        <summary>Working memory facts ({{ payload.facts|length }} active fact(s))</summary>
+        <div class="qa-body">
+          <div class="source-pills">
+            {% for fact in payload.facts %}
+              <span class="session-pill">{{ fact }}</span>
+            {% endfor %}
+          </div>
+        </div>
+      </details>
+    {% endif %}
   {% endif %}
 
-  {% if row.qa_log %}
+  {% if row.answers_list %}
     <details class="qa-accordion">
-      <summary>Review your Yes / No answers ({{ row.qa_log|length }} questions)</summary>
+      <summary>Review your recorded answers ({{ row.answers_list|length }})</summary>
       <div class="qa-body">
-        {% for item in row.qa_log %}
+        {% for item in row.answers_list %}
           <div class="qa-row">
             <span>
-              <strong>R{{ '%02d'|format(item.rule_id) }}</strong> · {{ item.question }}
+              <strong>{{ item.rule_code }}</strong> · {{ item.question_text }}
             </span>
-            <span class="{% if item.answer == 'Yes' %}pill-yes{% else %}pill-no{% endif %}">
-              {{ item.answer }}
+            <span class="{% if item.answer == 'yes' %}pill-yes{% else %}pill-no{% endif %}">
+              {{ item.answer_label or item.answer|upper }}
             </span>
           </div>
         {% endfor %}
@@ -150,13 +267,17 @@
         type="button"
         data-open-feedback
         data-action="{{ url_for('submit_feedback', record_id=row.id) }}"
-        data-label="Session #{{ row.id }} · {{ topic.name }}"
+        data-label="Session #{{ row.id }} · {{ topic.name }} ({{ mode|title }} Chaining)"
       >
         ★ Give feedback
       </button>
     {% endif %}
+
     <a class="btn secondary" href="{{ url_for('new_session', slug=row.topic) }}">
-      Start new assessment
+      New Guided (Backward)
+    </a>
+    <a class="btn secondary" href="{{ url_for('diagnose_forward', slug=row.topic) }}">
+      New Scan (Forward)
     </a>
     <a class="btn secondary" href="{{ url_for('history') }}">
       View history
@@ -164,7 +285,7 @@
   </div>
 
   <p class="disclaimer">
-    This prototype reports rules whose conditions were confirmed by your Yes/No responses. It is not a substitute for professional hardware inspection.
+    Saved permanently in TECHCARE SQLite database. This expert system assists hardware troubleshooting and does not replace professional physical inspection.
   </p>
 
   {% set feedback_source = 'result' %}

@@ -62,11 +62,11 @@
 
     <div class="feedback-grid">
       {% for f in items %}
-        <article class="feedback-item" data-feedback-card data-topic="{{ f.topic }}">
+        <article class="feedback-item" data-feedback-card data-topic="{{ f.topic_slug }}">
           <div class="feedback-item-top">
             <div>
               <strong>{{ f.name }}</strong>
-              <small>{{ f.created }}</small>
+              <small>{{ f.created_at }}</small>
             </div>
             <span class="feedback-stars" aria-label="{{ f.rating }} out of 5 stars">
               {% for s in range(1, 6) %}
@@ -77,9 +77,9 @@
 
           <div class="feedback-tags">
             <span class="topic-badge">
-              {{ topics[f.topic].icon }} {{ f.category }}
+              {{ topics[f.topic_slug].icon if topics.get(f.topic_slug) else '✦' }} {{ f.category_name }}
             </span>
-            <span class="session-pill">Session #{{ f.record_id }}</span>
+            <span class="session-pill">Session #{{ f.session_id }}</span>
             <span class="{% if f.helpful == 'Yes' %}pill-yes{% else %}pill-no{% endif %}">
               Helpful: {{ f.helpful }}
             </span>

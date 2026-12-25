@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="login-card">
+    <div class="topic-icon">👤</div>
+    <div class="eyebrow">USER ACCOUNT</div>
+    <h1>Sign in to <em>TECHCARE</em></h1>
+    <p>
+      Sign in to access your personal saved diagnosis history across sessions, or continue directly as a guest.
+    </p>
+
+    <form method="post">
+      <label for="login-username">Username</label>
+      <input
+        id="login-username"
+        type="text"
+        name="username"
+        placeholder="Enter your username"
+        required
+        data-login-username
+      >
+
+      <label for="login-password">Password</label>
+      <div class="password-wrap">
+        <input
+          id="login-password"
+          type="password"
+          name="password"
+          placeholder="Enter your password"
+          required
+          data-password-input
+        >
+        <button class="password-toggle" type="button" data-password-toggle>
+          Show
+        </button>
+      </div>
+
+      <button class="btn primary full" type="submit">
+        Sign in →
+      </button>
+    </form>
+
+    <div class="demo-box">
+      <span>Demo user: <code>testuser</code> / <code>techcare123</code></span>
+      <button
+        class="btn secondary sm"
+        type="button"
+        data-fill-user-demo
+      >
+        Auto-fill
+      </button>
+    </div>
+
+    <div class="auth-footer">
+      <span>New to TECHCARE? <a class="textlink" href="{{ url_for('user_register') }}">Create an account</a></span>
+      <a class="textlink" href="{{ url_for('diagnostics') }}">Continue as guest →</a>
+    </div>
+  </div>
+{% endblock %}

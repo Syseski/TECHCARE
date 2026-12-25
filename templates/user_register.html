@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="login-card">
+    <div class="topic-icon">✦</div>
+    <div class="eyebrow">CREATE ACCOUNT</div>
+    <h1>Join <em>TECHCARE</em></h1>
+    <p>
+      Create a free account to keep your personal troubleshooting history saved permanently.
+    </p>
+
+    <form method="post">
+      <label for="reg-username">Username</label>
+      <input
+        id="reg-username"
+        type="text"
+        name="username"
+        minlength="3"
+        maxlength="50"
+        placeholder="Choose a username (min. 3 chars)"
+        required
+      >
+
+      <label for="reg-password">Password</label>
+      <div class="password-wrap">
+        <input
+          id="reg-password"
+          type="password"
+          name="password"
+          minlength="6"
+          placeholder="At least 6 characters"
+          required
+          data-password-input
+        >
+        <button class="password-toggle" type="button" data-password-toggle>
+          Show
+        </button>
+      </div>
+
+      <label for="reg-confirm">Confirm password</label>
+      <input
+        id="reg-confirm"
+        type="password"
+        name="confirm_password"
+        minlength="6"
+        placeholder="Re-enter your password"
+        required
+      >
+
+      <button class="btn primary full" type="submit">
+        Create account →
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <span>Already have an account? <a class="textlink" href="{{ url_for('user_login') }}">Sign in</a></span>
+      <a class="textlink" href="{{ url_for('diagnostics') }}">Use as guest →</a>
+    </div>
+  </div>
+{% endblock %}

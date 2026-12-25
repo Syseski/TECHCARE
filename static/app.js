@@ -133,8 +133,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const backForm = document.querySelector('[data-back-form]');
 
   if (diagForm) {
-    const yesBtn = diagForm.querySelector('button[value="Yes"]');
-    const noBtn = diagForm.querySelector('button[value="No"]');
+    const yesBtn = diagForm.querySelector('button[value="Yes"], button[value="yes"]');
+    const noBtn = diagForm.querySelector('button[value="No"], button[value="no"]');
 
     document.addEventListener('keydown', (e) => {
       if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
@@ -247,6 +247,31 @@ document.addEventListener('DOMContentLoaded', () => {
       pwdInput.focus();
       showToast('Demo password filled.');
     });
+  }
+
+  const fillUserDemoBtn = document.querySelector('[data-fill-user-demo]');
+  const loginUserInput = document.querySelector('[data-login-username]');
+  if (fillUserDemoBtn && loginUserInput && pwdInput) {
+    fillUserDemoBtn.addEventListener('click', () => {
+      loginUserInput.value = 'testuser';
+      pwdInput.value = 'techcare123';
+      loginUserInput.focus();
+      showToast('Demo user credentials filled.');
+    });
+  }
+
+  // Forward Chaining live symptom counter
+  const symptomCheckboxes = document.querySelectorAll('[data-symptom-checkbox]');
+  const symptomCountEl = document.querySelector('[data-symptom-selected-count]');
+  const symptomResetBtn = document.querySelector('[data-symptom-reset]');
+  if (symptomCheckboxes.length && symptomCountEl) {
+    const updateSymptomCount = () => {
+      const n = Array.from(symptomCheckboxes).filter((cb) => cb.checked).length;
+      symptomCountEl.textContent = `${n} symptom(s) selected`;
+    };
+    symptomCheckboxes.forEach((cb) => cb.addEventListener('change', updateSymptomCount));
+    symptomResetBtn?.addEventListener('click', () => setTimeout(updateSymptomCount, 10));
+    updateSymptomCount();
   }
 
   // 9. Expert Dashboard Search & Category Tabs

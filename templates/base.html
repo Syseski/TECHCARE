@@ -38,7 +38,7 @@
           </a>
           <a
             href="{{ url_for('diagnostics') }}"
-            class="{% if request.endpoint in ['diagnostics', 'diagnose', 'result'] %}active{% endif %}"
+            class="{% if request.endpoint in ['diagnostics', 'diagnose', 'diagnose_forward', 'result'] %}active{% endif %}"
           >
             Diagnosis
           </a>
@@ -61,19 +61,37 @@
 
         <span class="nav-divider" aria-hidden="true"></span>
 
-        <a
-          class="expert-pill {% if request.endpoint in ['expert_login', 'expert_dashboard', 'edit_rule', 'preview'] %}active{% endif %}"
-          href="{{ url_for('expert_dashboard' if is_expert else 'expert_login') }}"
-        >
-          {% if is_expert %}
-            <span class="expert-status-dot" aria-hidden="true"></span>
-            <span>Expert workspace</span>
-          {% else %}
-            <span class="expert-lock" aria-hidden="true">🔒</span>
-            <span>Expert workspace</span>
-            <span class="expert-arrow" aria-hidden="true">↗</span>
+        <div class="nav-account">
+          {% if current_user and current_user.role != 'expert' %}
+            <span class="user-chip" title="Signed in account">
+              👤 {{ current_user.username }}
+            </span>
+            <a class="user-signout" href="{{ url_for('user_logout') }}">
+              Sign out
+            </a>
+          {% elif not is_expert %}
+            <a
+              class="user-signin {% if request.endpoint in ['user_login', 'user_register'] %}active{% endif %}"
+              href="{{ url_for('user_login') }}"
+            >
+              Sign in
+            </a>
           {% endif %}
-        </a>
+
+          <a
+            class="expert-pill {% if request.endpoint in ['expert_login', 'expert_dashboard', 'edit_rule', 'preview'] %}active{% endif %}"
+            href="{{ url_for('expert_dashboard' if is_expert else 'expert_login') }}"
+          >
+            {% if is_expert %}
+              <span class="expert-status-dot" aria-hidden="true"></span>
+              <span>Expert workspace</span>
+            {% else %}
+              <span class="expert-lock" aria-hidden="true">🔒</span>
+              <span>Expert workspace</span>
+              <span class="expert-arrow" aria-hidden="true">↗</span>
+            {% endif %}
+          </a>
+        </div>
       </nav>
     </header>
 
@@ -91,7 +109,7 @@
     </main>
 
     <footer>
-      <span>TECHCARE · ISP543 Hardware Troubleshooting Expert System</span>
+      <span>TECHCARE · ISP543 Hardware Troubleshooting Expert System (Forward & Backward Chaining)</span>
       <span>© {{ year }}</span>
     </footer>
   </body>
